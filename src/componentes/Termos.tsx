@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { AVISO_MIGRACAO, gravar } from '../lib/api'
+import { salvarTermo } from '../lib/api'
 import { complemento } from '../lib/clinico'
 import { useClinica } from '../lib/contexto'
 import { dataCurta, local } from '../lib/datas'
@@ -12,8 +12,9 @@ const modelosImagem: Record<string, string> = {
   imagem_clinica: 'Eu, {nome}, CPF {cpf}, autorizo a captura de imagens para acompanhamento e registro no meu prontuário clínico, com acesso restrito e armazenamento protegido.',
   imagem_divulgacao: 'Eu, {nome}, CPF {cpf}, autorizo separadamente o uso das imagens clínicas para divulgação nas condições descritas neste documento. Finalidade, canais, prazo e condições de revogação: [descrever].'
 }
-export default function Termos({ paciente, ficha, itens, catalogo, recarregar }: { paciente: Paciente; ficha: Prontuario; itens: Termo[] | null; catalogo: Complemento[]; recarregar: () => Promise<void> }) {
+export default function Termos({ paciente, ficha, itens, migrado, catalogo, recarregar }: { paciente: Paciente; ficha: Prontuario; itens: Termo[]; migrado: boolean; catalogo: Complemento[]; recarregar: () => Promise<void> }) {
   const { dados, online, avisar } = useClinica()
+  const [id, setId] = useState('')
   const [abrir, setAbrir] = useState(false)
   const [ver, setVer] = useState<Termo>()
   const [escolha, setEscolha] = useState('')
@@ -27,16 +28,16 @@ export default function Termos({ paciente, ficha, itens, catalogo, recarregar }:
     setTexto(modelo.replace(/\{nome\}/g, paciente.nome).replace(/\{cpf\}/g, ficha.cpf || 'não informado'))
   }
   return <div className="pilha">
-    <div className="linha entre"><h2>Termos assinados</h2><button className="primario" disabled={!itens} onClick={() => { escolher(''); setAbrir(true) }}>Colher assinatura</button></div>
-    {itens === null && <p className="aviso">{AVISO_MIGRACAO}</p>}
-    {itens?.length === 0 && <Vazio>Nenhum termo assinado.</Vazio>}
-    {itens?.map(t => <div className="cartao linha entre" key={t.id}><div><strong>{rotulo(t)}</strong><p className="ajuda">{dataCurta(local(t.criado_em).data)} · {local(t.criado_em).hora}</p></div><button onClick={() => setVer(t)}>Abrir termo</button></div>)}
+    <div className="linha entre"><h2>Termos assinados</h2><button className="primario" onClick={() => { escolher(''); setId(crypto.randomUUID()); setAbrir(true) }}>Colher assinatura</button></div>
+    {!migrado && <p className="ajuda">Modo compatível. A assinatura será salva no prontuário.</p>}
+    {itens.length === 0 && <Vazio>Nenhum termo assinado.</Vazio>}
+    {itens.map(t => <div className="cartao linha entre" key={t.id}><div><strong>{rotulo(t)}</strong><p className="ajuda">{dataCurta(local(t.criado_em).data)} · {local(t.criado_em).hora}</p></div><button onClick={() => setVer(t)}>Abrir termo</button></div>)}
     {abrir && <Modal titulo="Termo de consentimento" fechar={() => setAbrir(false)}><Formulario mensagem={online ? undefined : 'Conecte-se para enviar a assinatura.'} salvar={async f => {
       if (!online) throw new Error('Conecte-se para salvar a assinatura. O termo permanece aberto.')
       if (!escolha || !valor(f, 'texto') || !assinatura) throw new Error('Preencha o termo e colha a assinatura.')
       if (/\[descrever\]/i.test(texto)) throw new Error('Preencha as informações do modelo antes de colher a assinatura.')
       const imagem = escolha.startsWith('imagem_')
-      await gravar('clinica_termos', { paciente_id: paciente.id, servico_id: imagem ? null : Number(escolha), tipo: imagem ? escolha : 'procedimento', texto: valor(f, 'texto'), assinatura })
+      await salvarTermo({ id, criado_em: new Date().toISOString(), paciente_id: paciente.id, servico_id: imagem ? null : Number(escolha), tipo: imagem ? escolha : 'procedimento', texto: valor(f, 'texto'), assinatura }, migrado)
       setAbrir(false); avisar('Termo salvo.'); await recarregar()
     }}>
       <Campo nome="Tipo de termo"><select value={escolha} onChange={e => escolher(e.target.value)} required><option value="">Escolher</option>

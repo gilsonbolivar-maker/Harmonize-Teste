@@ -72,8 +72,8 @@ function Ficha({ paciente }: { paciente: Paciente }) {
   const { destino, dados, navegar, avisar, online, atualizar } = useClinica()
   const [aba, setAba] = useState(destino.aba || 'Dados')
   const [ficha, setFicha] = useState<Prontuario>({})
-  const [termos, setTermos] = useState<Termo[] | null>(null)
-  const [evolucoes, setEvolucoes] = useState<Evolucao[] | null>(null)
+  const [termosTabela, setTermos] = useState<Termo[] | null>(null)
+  const [evolucoesTabela, setEvolucoes] = useState<Evolucao[] | null>(null)
   const [fotos, setFotos] = useState<Foto[]>([])
   const [catalogo, setCatalogo] = useState<Complemento[]>([])
   const [legado, setLegado] = useState<unknown>()
@@ -96,6 +96,8 @@ function Ficha({ paciente }: { paciente: Paciente }) {
     } catch (e) { if (viva()) setErro(erroTexto(e)) }
   }, [online, paciente.id])
   useEffect(() => { let viva = true; void carregar(() => viva); return () => { viva = false } }, [carregar])
+  const termos = [...(termosTabela || []), ...(ficha.termos_compat || [])].sort((a,b) => b.criado_em.localeCompare(a.criado_em))
+  const evolucoes = [...(evolucoesTabela || []), ...(ficha.evolucoes_compat || [])].sort((a,b) => b.data.localeCompare(a.data))
   const riscos = online ? alertas(ficha) : []
   const anamnese = anamneseDe(ficha)
   const pontosDoLegado = pontosLegados(legado)
@@ -129,8 +131,8 @@ function Ficha({ paciente }: { paciente: Paciente }) {
           const f = { ...ficha, anamnese: a, historico: anterior ? [anterior, ...(ficha.historico || [])] : ficha.historico }
           await salvarProntuario(paciente.id, f); setFicha(f); avisar('Anamnese atualizada.')
         }}/>}
-        {aba === 'Termos' && <Termos paciente={paciente} ficha={ficha} itens={termos} catalogo={catalogo} recarregar={carregar}/>}
-        {(aba === 'Evolução' || aba === 'Mapa facial') && <Evolucoes key={aba} paciente={paciente} marcacao={marcacao?.status === 'atendido' ? marcacao : undefined} itens={evolucoes} fotos={fotos} mapa={aba === 'Mapa facial'} recarregar={carregar}/>}
+        {aba === 'Termos' && <Termos paciente={paciente} ficha={ficha} itens={termos} migrado={termosTabela !== null} catalogo={catalogo} recarregar={carregar}/>}
+        {(aba === 'Evolução' || aba === 'Mapa facial') && <Evolucoes key={aba} paciente={paciente} marcacao={marcacao?.status === 'atendido' ? marcacao : undefined} itens={evolucoes} migrado={evolucoesTabela !== null && dados.migracao} fotos={fotos} mapa={aba === 'Mapa facial'} recarregar={carregar}/>}
         {aba === 'Mapa facial' && pontosDoLegado.length > 0 && <details className="mt-4"><summary>Mapa anterior · Harmonize 003</summary>
           <div className="pilha mt-2"><Rosto pontos={pontosDoLegado}/><TotaisMapa pontos={pontosDoLegado}/>
             {pontosDoLegado.map((p,i) => <p key={i}>{i + 1} · {[p.regiao,p.uso.produto,p.uso.lote,p.tecnica,p.plano].filter(Boolean).join(' · ')}</p>)}

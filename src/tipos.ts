@@ -14,6 +14,7 @@ export interface Resposta { sim: boolean; detalhe: string }
 export interface Prontuario {
   cpf?: string; email?: string; gender?: string; address?: string; city?: string
   origem?: string; generalNotes?: string; consentSigned?: boolean; consentimento_em?: string
+  termos_compat?: Termo[]; evolucoes_compat?: Evolucao[]
   anamnesis?: Record<string, unknown>; anamnese?: ResumoAnamnese; historico?: ResumoAnamnese[]
 }
 export interface ResumoAnamnese {

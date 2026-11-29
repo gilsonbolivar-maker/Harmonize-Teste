@@ -6,6 +6,21 @@ import { hojeISO } from '../lib/datas'
 export const lotesValidos = (estoque: Estoque[]) => estoque.filter(e => e.estoque > 0 && e.lote && e.validade && e.validade >= hojeISO()).sort((a,b) => a.validade!.localeCompare(b.validade!))
 const tipos = ['Toxina botulínica', 'Preenchedor (ácido hialurônico)', 'Bioestimulador', 'Fios']
 const regioes = ['Frontal', 'Glabela / prócero-corrugadores', 'Orbicular dos olhos', 'Nasal', 'Mentual', 'Masseter', 'Platisma', 'DAO', 'Lábios', 'Sulco nasogeniano', 'Malar', 'Mandíbula', 'Mento', 'Olheira', 'Outra']
+const cores: Record<string, string> = {
+  [tipos[0]]: '#4A5D3A', [tipos[1]]: '#A54E30', [tipos[2]]: '#8E602D', [tipos[3]]: '#5C4033',
+}
+
+function sugerirRegiao(x: number, y: number, tipo: string) {
+  const centro = Math.abs(x - 150)
+  if (y >= 290) return 'Platisma'
+  if (y < 93) return 'Frontal'
+  if (y < 120 && centro < 24) return 'Glabela / prócero-corrugadores'
+  if (y < 149 && centro >= 24) return tipo === tipos[0] ? 'Orbicular dos olhos' : 'Olheira'
+  if (y < 190) return centro < 22 ? 'Nasal' : 'Malar'
+  if (y < 235) return centro < 34 ? 'Lábios' : tipo === tipos[0] ? 'Masseter' : 'Sulco nasogeniano'
+  return centro < 38 ? 'Mento' : 'Mandíbula'
+}
+
 const unidades = ['U', 'ml', 'frascos', 'fios']
 export function NovoUso({ lotes, adicionar, unidade, anterior }: { lotes: Estoque[]; adicionar: (uso: Uso) => void; unidade?: string; anterior?: Uso }) {
   const [lote, setLote] = useState(() => lotes.find(e => e.nome === anterior?.produto)?.id || '')
@@ -63,7 +78,7 @@ export function Rosto({ pontos, foto, marcar }: { pontos: Ponto[]; foto?: string
         <path d="M78 109q24-12 48 0m48 0q24-12 48 0M81 125q22-14 43 1-23 13-43-1Zm95 1q21-15 43-1-20 14-43 1ZM144 131l-11 49q17 12 34 0l-11-49m-36 88q30-19 60 0-30 23-60 0Zm4 0h52m-41 34q15 5 30 0"/>
         <path strokeDasharray="3 6" opacity=".55" d="M69 87h162M67 149h166M70 193h160M92 239h116M150 44v238"/>
       </g>}
-    {pontos.map((p,i) => <g key={i}><circle cx={p.x} cy={p.y} r="8" fill={p.tipo === tipos[0] ? '#4a5d3a' : '#a54e30'}/><text x={p.x} y={p.y + 3} fill="white" textAnchor="middle" fontSize="9">{i + 1}</text></g>)}
+    {pontos.map((p,i) => <g key={i}><circle cx={p.x} cy={p.y} r="8" fill={cores[p.tipo] || '#5C4033'}/><text x={p.x} y={p.y + 3} fill="white" textAnchor="middle" fontSize="9">{i + 1}</text></g>)}
   </svg>
 }
 export default function MapaFacial({ pontos, setPontos, lotes, anteriores, foto }: { pontos: Ponto[]; setPontos: (p: Ponto[]) => void; lotes: Estoque[]; anteriores: Ponto[]; foto?: string }) {
@@ -84,13 +99,19 @@ export default function MapaFacial({ pontos, setPontos, lotes, anteriores, foto 
   return <div className="pilha">
     <div className="linha">{anteriores.length > 0 && <button type="button" onClick={copiar}>Copiar pontos do último atendimento</button>}
       {foto && <label className="linha"><input type="checkbox" checked={usarFoto} onChange={e => setUsarFoto(e.target.checked)}/> Usar foto frontal</label>}</div>
-    <div className="grade">
-      <Rosto pontos={pontos} foto={usarFoto ? foto : undefined} marcar={p => { setCopiados([]); setPendente(p) }}/>
+    <div className="grade mapa-editor">
+      <div className="pilha">
+        <Rosto pontos={pontos} foto={usarFoto ? foto : undefined} marcar={p => {
+          setCopiados([]); setRegiao(sugerirRegiao(p.x, p.y, tipo)); setPendente(p)
+        }}/>
+        {!!pontos.length && <div className="linha">{tipos.filter(t => pontos.some(p => p.tipo === t)).map(t =>
+          <span className="selo" style={{ backgroundColor: cores[t], color: 'white' }} key={t}>{t}</span>)}</div>}
+      </div>
       <div className="pilha">
         {!pendente && <p className="ajuda">Toque no rosto para marcar um ponto.</p>}
         {pendente && <>
           {!!copiados.length && <p className="ajuda">Ponto copiado · escolha o lote atual ({copiados.length} a revisar).</p>}
-          <Campo nome="Tipo"><select value={tipo} onChange={e => setTipo(e.target.value)}>{tipos.map(t => <option key={t}>{t}</option>)}</select></Campo>
+          <Campo nome="Tipo"><select value={tipo} onChange={e => { setTipo(e.target.value); setRegiao(sugerirRegiao(pendente.x, pendente.y, e.target.value)) }}>{tipos.map(t => <option key={t}>{t}</option>)}</select></Campo>
           <Campo nome="Músculo / região"><select value={regiao} onChange={e => setRegiao(e.target.value)}>{regioes.map(r => <option key={r}>{r}</option>)}</select></Campo>
           <Campo nome="Cânula / agulha e calibre"><input value={tecnica} onChange={e => setTecnica(e.target.value)}/></Campo>
           <Campo nome="Plano / profundidade"><input value={plano} onChange={e => setPlano(e.target.value)}/></Campo>

@@ -2,13 +2,14 @@ import { useEffect, useState } from 'react'
 import { AlertTriangle, CalendarDays, ChevronLeft, ChevronRight, LockKeyhole, MessageCircle, Plus, StickyNote } from 'lucide-react'
 import { Campo, Formulario, Modal, Titulo, Vazio, valor } from '../componentes/Interface'
 import { AVISO_MIGRACAO, erroTexto, linhas, opcional, prontuarios } from '../lib/api'
+import WhatsApp from '../componentes/WhatsApp'
 import { conflito, horariosLivres, proximosLivres } from '../lib/agenda'
 import { alertas, complemento } from '../lib/clinico'
 import { STATUS } from '../lib/config'
 import { useClinica } from '../lib/contexto'
 import { dataCurta, gradeDoMes, hhmm, hojeISO, instante, local, minutos, nomeMes, partesDaData, somaDias } from '../lib/datas'
 import { alertaLote, saldos } from '../lib/operacao'
-import { busca, digitos, linkWhatsApp, mensagem, telefone } from '../lib/util'
+import { busca, digitos, mensagem, telefone } from '../lib/util'
 import type { Area, Bloqueio, Complemento, Estoque, Financeiro, Marcacao, Paciente, Retorno, Status } from '../tipos'
 
 type Editor = { marcacao?: Marcacao; original?: Marcacao; retorno?: Retorno; data: string }
@@ -32,6 +33,7 @@ export default function Agenda() {
   const [erroClinico, setErroClinico] = useState('')
   useEffect(() => {
     if (!dentista || !online) return
+    setErroClinico('')
     let vivo = true
     Promise.all([
       prontuarios(), opcional(linhas<Complemento>('clinica_catalogo')),
@@ -57,6 +59,7 @@ export default function Agenda() {
     return () => { vivo = false }
   }, [dentista, online, destino.retorno])
   useEffect(() => { periodo(mes) }, [mes])
+  const diasOcupados = new Set(dados.marcacoes.filter(ativas).map(m => local(m.inicio).data))
   const { ano, mes: indiceMes } = partesDaData(mes)
   const marcacoesDia = dados.marcacoes.filter(m => local(m.inicio).data === dia && ativas(m))
   const destaque = dados.marcacoes.find(m => m.id === detalhe)
@@ -91,8 +94,8 @@ export default function Agenda() {
           <div className="grade-calendario">
             {['D','S','T','Q','Q','S','S'].map((s, i) => <span key={i}>{s}</span>)}
             {gradeDoMes(ano, indiceMes).map((d, i) => d ? <button key={d} aria-label={dataCurta(d)} aria-pressed={d === dia}
-              className={dados.marcacoes.some(m => ativas(m) && local(m.inicio).data === d) ? 'ocupado' : ''}
-              onClick={() => escolher(d, true)}>{Number(d.slice(-2))}</button> : <span key={i}/>)}
+              aria-current={d === hojeISO() ? 'date' : undefined}
+              onClick={() => escolher(d, true)}>{Number(d.slice(-2))}{diasOcupados.has(d) && <span className="ponto-calendario" aria-label="Dia com marcações"/>}</button> : <span key={i}/>)}
           </div>
           <button className="w-full" onClick={() => escolher(hojeISO(), false)}>Hoje</button>
         </div>
@@ -259,7 +262,7 @@ function Detalhes({ item, fechar, editar, alertas: avisos, catalogo }: { item: M
       mensagem(tipo === 'lembrete' ? dados.configuracao.lembrete : dados.configuracao.confirmacao, paciente, dados.configuracao, item, servico))
     setModo('whatsapp')
   }
-  return <Modal titulo={paciente?.nome || 'Marcação'} fechar={fechar}><div className="pilha">
+  return <><Modal titulo={paciente?.nome || 'Marcação'} fechar={fechar}><div className="pilha">
     <div className="linha entre"><div><strong>{servico?.nome || 'Procedimento'}</strong><p>{dataCurta(horario.data)} · {horario.hora}–{local(item.fim).hora}</p></div><span className={`selo ${item.status}`}>{STATUS[item.status]}</span></div>
     {item.observacao && <p className="cartao">{item.observacao}</p>}
     {vinculo?.motivo_cancelamento && <p className="ajuda">Motivo do cancelamento — {vinculo.motivo_cancelamento}</p>}
@@ -281,10 +284,6 @@ function Detalhes({ item, fechar, editar, alertas: avisos, catalogo }: { item: M
         editar({ original: item, data: data < hojeISO() ? hojeISO() : data })
       }}>Marcar retorno</button>}
     </div>
-    {modo === 'whatsapp' && paciente?.telefone && <div className="pilha">
-      <Campo nome="Mensagem editável"><textarea value={texto} onChange={e => setTexto(e.target.value)}/></Campo>
-      <a className="botao secundario" target="_blank" rel="noreferrer" href={linkWhatsApp(paciente.telefone, texto)}>Abrir WhatsApp</a>
-    </div>}
     {modo === 'cancelar' && <Formulario rotulo="Confirmar cancelamento" salvar={f => mudar('cancelado', valor(f, 'motivo'))}>
       <Campo nome="Motivo do cancelamento (opcional)"><input name="motivo"/></Campo>
     </Formulario>}
@@ -292,4 +291,6 @@ function Detalhes({ item, fechar, editar, alertas: avisos, catalogo }: { item: M
       <Campo nome="Observação de agenda"><textarea name="nota" defaultValue={item.observacao || ''}/></Campo>
     </Formulario>}
   </div></Modal>
+  {modo === 'whatsapp' && paciente?.telefone && <WhatsApp nome={paciente.nome} telefone={paciente.telefone} mensagem={texto} fechar={() => setModo('')}/>}
+  </>
 }

@@ -1,6 +1,6 @@
 // Versão do app: aparece no canto inferior direito de todas as telas.
 // Suba o número a cada entrega, para saber qual versão o celular está mostrando.
-export const VERSAO = '2.0.0';
+export const VERSAO = '2.1.0';
 
 // Mesmos dados públicos do ClinicaMarcacao (config.js).
 // A chave é publicável: quem protege os dados são as regras de acesso do banco.
@@ -12,8 +12,8 @@ export const CLINICA = {
   endereco: 'Avenida Santana, 328',
   cidade: 'Caetité — BA',
   instagram: 'jimennandrade',
-  supabaseUrl: 'https://meprwchojnjtoottbqry.supabase.co',
-  supabaseChave: 'sb_publishable_04yVgvpeZRCqHk7XimGl5A_hLnmoWxs',
+  supabaseUrl: import.meta.env.VITE_SUPABASE_URL || 'https://meprwchojnjtoottbqry.supabase.co',
+  supabaseChave: import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY || 'sb_publishable_04yVgvpeZRCqHk7XimGl5A_hLnmoWxs',
   abre: '08:00',
   fecha: '18:00',
   intervaloMin: 30,

@@ -1,7 +1,10 @@
 import type { Complemento, Ponto, Prontuario, ResumoAnamnese, Servico } from '../tipos'
 
 export const perguntas = [
-  ['alergias', 'Alergias a medicamentos, anestésicos, látex, ácido hialurônico, lidocaína ou albumina/ovo'],
+  ['alergias', 'Outras alergias ou alergias registradas anteriormente'],
+  ['alergiaMedicamentos', 'Alergia a medicamentos'], ['alergiaAnestesicos', 'Alergia a anestésicos'],
+  ['alergiaLatex', 'Alergia a látex'], ['alergiaAcido', 'Alergia a ácido hialurônico'],
+  ['alergiaLidocaina', 'Alergia a lidocaína'], ['alergiaAlbumina', 'Alergia a albumina ou ovo'],
   ['medicamentos', 'Medicamentos em uso'], ['anticoagulantes', 'Anticoagulantes ou antiagregantes (AAS, varfarina, clopidogrel)'],
   ['antiinflamatorios', 'Anti-inflamatórios'], ['isotretinoina', 'Isotretinoína nos últimos seis meses'], ['corticoides', 'Corticoides'],
   ['gestacao', 'Gestante ou amamentando'], ['herpes', 'Herpes labial'], ['autoimune', 'Doença autoimune'],
@@ -29,7 +32,7 @@ export function alertas(dados: Prontuario) {
   const antiga = dados.anamnese ? '' : JSON.stringify([dados.anamnesis?.chronicDiseases, dados.anamnesis?.medicationsInUse])
   const tem = (chave: string, padrao?: RegExp) => respostas[chave]?.sim || (!!padrao && padrao.test(antiga))
   return [
-    tem('alergias') && 'Alergia',
+    (tem('alergias') || Object.keys(respostas).some(chave => chave.startsWith('alergia') && tem(chave))) && 'Alergia',
     tem('anticoagulantes', /anticoagulante|varfarina|clopidogrel|\bAAS\b/i) && 'Anticoagulante / antiagregante',
     tem('gestacao') && 'Gestação / amamentação',
     tem('herpes') && 'Herpes labial — avaliar profilaxia antes de procedimento labial',

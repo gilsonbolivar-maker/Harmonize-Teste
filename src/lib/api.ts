@@ -1,9 +1,12 @@
 import { createClient } from '@supabase/supabase-js'
 import { CLINICA, CONFIGURACAO } from './config'
 import { hojeISO, instante, somaDias } from './datas'
-import type { AgendaDados, Bloqueio, Configuracao, Equipe, Foto, Marcacao, Paciente, Prontuario, Servico, Vinculo } from '../tipos'
+import type { AgendaDados, Bloqueio, Configuracao, Equipe, Evolucao, Foto, Marcacao, Paciente, Prontuario, Servico, Termo, Vinculo } from '../tipos'
 
 const chaveSessao = 'sb-' + new URL(CLINICA.supabaseUrl).hostname.split('.')[0] + '-auth-token'
+if (!CLINICA.supabaseChave.startsWith('sb_publishable_')) {
+  throw new Error('Configure uma chave publicável do Supabase.')
+}
 const banco = createClient(CLINICA.supabaseUrl, CLINICA.supabaseChave, { auth: { storageKey: chaveSessao } })
 const bucket = banco.storage.from('clinica-fotos')
 const basicos = 'id,nome,telefone,nascimento'
@@ -164,6 +167,49 @@ export async function prontuarios(id?: string) {
 }
 export function salvarProntuario(id: string, dados: Prontuario) {
   return substituir('clinica_prontuarios', { paciente_id: id, dados, atualizado_em: new Date().toISOString() })
+}
+// O prontuário 003 é o destino de registros compatíveis quando o esquema novo
+// estiver ausente. A comparação do JSON evita sobrescrever alterações simultâneas.
+async function anexarCompat<K extends 'termos_compat' | 'evolucoes_compat'>(
+  paciente: string, chave: K, registro: NonNullable<Prontuario[K]>[number]
+) {
+  for (let tentativa = 0; tentativa < 4; tentativa++) {
+    const [atual] = await prontuarios(paciente)
+    const anteriores = atual?.dados?.[chave] || []
+    if (anteriores.some(item => item.id === registro.id)) return
+    if (chave === 'evolucoes_compat') {
+      const { marcacao_id } = registro as Evolucao
+      if (marcacao_id && atual?.dados?.evolucoes_compat?.some(item => item.marcacao_id === marcacao_id)) {
+        throw new Error('Esta marcação já tem um atendimento registrado.')
+      }
+    }
+    const dados = { ...atual?.dados, [chave]: [registro, ...anteriores] }
+    const atualizado_em = new Date().toISOString()
+    if (!atual) {
+      const { error } = await banco.from('clinica_prontuarios').insert({ paciente_id: paciente, dados, atualizado_em })
+      if (error?.code === '23505') continue
+      conferir(error)
+      return
+    }
+    const consulta = banco.from('clinica_prontuarios').update({ dados, atualizado_em }).eq('paciente_id', paciente)
+    const { data, error } = await (atual.dados == null ? consulta.is('dados', null) : consulta.eq('dados', JSON.stringify(atual.dados))).select('paciente_id')
+    conferir(error)
+    if (data?.length) return
+  }
+  throw new Error('O prontuário foi atualizado durante a gravação. Tente novamente.')
+}
+
+export async function salvarTermo(termo: Termo, migrado: boolean) {
+  if (migrado) {
+    const { error } = await banco.from('clinica_termos').upsert(termo, { ignoreDuplicates: true })
+    conferir(error)
+  } else await anexarCompat(termo.paciente_id, 'termos_compat', termo)
+}
+
+export async function salvarEvolucao(evolucao: Evolucao, migrado: boolean) {
+  if (migrado) return chamar('harmonize_salvar_evolucao', { p_dados: evolucao })
+  if (evolucao.usos.length || evolucao.pontos.length || evolucao.pacote_id) throw new Error(AVISO_MIGRACAO)
+  await anexarCompat(evolucao.paciente_id, 'evolucoes_compat', evolucao)
 }
 export async function listarFotos(id: string) {
   const fotos = await linhas<Foto>('clinica_fotos', { por: ['paciente_id', id], ordem: 'data', desc: true })

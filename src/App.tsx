@@ -1,7 +1,7 @@
 import { lazy, Suspense, useEffect, useState } from 'react'
 import { Activity, BookOpen, CalendarDays, ChartColumn, Clock, LogOut, Menu, Package, Settings, Users, Wallet, Wifi, WifiOff } from 'lucide-react'
 import { Campo, Formulario, Modal, valor } from './componentes/Interface'
-import Agenda from './telas/Agenda'
+import InstalarPWA, { useInstalacaoPWA } from './componentes/InstalarPWA'
 import { entrar, equipe as recrutar, erroTexto, linhas, observarSessao, sair, sessao } from './lib/api'
 import { ClinicaProvider, equipeCache, limparCache, salvarEquipe, useClinica, type Tela } from './lib/contexto'
 import { CLINICA, VERSAO } from './lib/config'
@@ -9,6 +9,7 @@ import { local } from './lib/datas'
 import { alertaLote, saldos } from './lib/operacao'
 import type { Equipe, Estoque as Item } from './tipos'
 
+const Agenda = lazy(() => import('./telas/Agenda'))
 const Pacientes = lazy(() => import('./telas/Pacientes'))
 const Estoque = lazy(() => import('./telas/Estoque'))
 const Financeiro = lazy(() => import('./telas/Financeiro'))
@@ -23,6 +24,7 @@ const telas = {
 const principais: Tela[] = ['Agenda','Pacientes','Estoque','Financeiro']
 
 export default function App() {
+  const instalacao = useInstalacaoPWA()
   const [email, definirEmail] = useState<string | null | undefined>()
   const [perfil, setPerfil] = useState<Equipe>()
   const [erro, setErro] = useState('')
@@ -56,7 +58,7 @@ export default function App() {
     window.addEventListener('online', carregar)
     return () => { vivo = false; window.removeEventListener('online', carregar) }
   }, [email, tentativa])
-  if (email && perfil?.email.toLowerCase() === email) return <ClinicaProvider key={email + perfil.papel} equipe={perfil}><Aplicacao deslogar={async (temFila) => {
+  if (email && perfil?.email.toLowerCase() === email) return <ClinicaProvider key={email + perfil.papel} equipe={perfil}><Aplicacao instalacao={instalacao} deslogar={async (temFila) => {
     if (temFila && !confirm('Ainda há alterações pendentes. Sair e descartar essas alterações do aparelho?')) return
     try { await sair() } finally { limparCache() }
   }}/></ClinicaProvider>
@@ -72,10 +74,11 @@ export default function App() {
         <Campo nome="Senha"><input type="password" name="senha" autoComplete="current-password" required/></Campo>
       </Formulario>}
     </div>
+    <div className="instalar"><InstalarPWA {...instalacao}/></div>
     <span className="versao">v{VERSAO}</span>
   </main>
 }
-function Aplicacao({ deslogar }: { deslogar: (temFila: boolean) => Promise<void> }) {
+function Aplicacao({ deslogar, instalacao }: { instalacao: ReturnType<typeof useInstalacaoPWA>; deslogar: (temFila: boolean) => Promise<void> }) {
   const c = useClinica()
   const [mais, setMais] = useState(false)
   const [alertas, setAlertas] = useState(0)
@@ -103,6 +106,7 @@ function Aplicacao({ deslogar }: { deslogar: (temFila: boolean) => Promise<void>
     <main className="main">
       <header className="topo">
         <div className="linha"><Activity size={17}/><strong>{c.equipe.nome}</strong></div>
+        <InstalarPWA {...instalacao}/>
         {c.dentista && <button className="sair-topo" onClick={logout}><LogOut size={17}/> Sair</button>}
         <span className={`conexao ${c.online ? '' : 'off'}`}>{c.online ? <Wifi size={16}/> : <WifiOff size={16}/>} {c.online ? 'Conectado' : 'Sem conexão'}</span>
       </header>
