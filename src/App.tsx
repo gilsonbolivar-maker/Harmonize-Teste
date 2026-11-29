@@ -119,7 +119,7 @@ function Aplicacao({ deslogar, instalacao }: { instalacao: ReturnType<typeof use
       </div>}
       <Suspense fallback={<p className="vazio">Carregando tela…</p>}><TelaAtual key={tela + (c.destino.retorno || '') + (c.destino.marcacao || '')}/></Suspense>
     </main>
-    {mais && <Modal titulo="Mais opções" fechar={() => setMais(false)}><div className="pilha">
+    {mais && <Modal titulo="Mais opções" classe="gaveta" fechar={() => setMais(false)}><div className="pilha">
       {menu.filter(([nome]) => !principais.includes(nome)).map(([nome,[,Icone]]) => <button key={nome} onClick={() => ir(nome)}><Icone size={19}/>{nome}</button>)}
       <button onClick={logout}><LogOut size={19}/> Sair</button>
     </div></Modal>}

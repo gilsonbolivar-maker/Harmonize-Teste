@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { AlertTriangle, CalendarDays, ChevronLeft, ChevronRight, LockKeyhole, MessageCircle, Plus, StickyNote } from 'lucide-react'
 import { Campo, Formulario, Modal, Titulo, Vazio, valor } from '../componentes/Interface'
-import { AVISO_MIGRACAO, erroTexto, linhas, opcional, prontuarios } from '../lib/api'
+import { alertasAgenda, AVISO_MIGRACAO, erroTexto, linhas, opcional } from '../lib/api'
 import WhatsApp from '../componentes/WhatsApp'
 import { conflito, horariosLivres, proximosLivres } from '../lib/agenda'
 import { alertas, complemento } from '../lib/clinico'
@@ -36,12 +36,12 @@ export default function Agenda() {
     setErroClinico('')
     let vivo = true
     Promise.all([
-      prontuarios(), opcional(linhas<Complemento>('clinica_catalogo')),
+      alertasAgenda(), opcional(linhas<Complemento>('clinica_catalogo')),
       opcional(linhas<Retorno>('clinica_retornos')), linhas<Estoque>('clinica_estoque'),
       linhas<Financeiro>('clinica_financeiro', { por: ['status', 'pendente'] })
     ]).then(([fichas, catalogo, retornos, estoque, financeiro]) => {
       if (vivo) setClinica({
-        alertas: Object.fromEntries(fichas.map(ficha => [ficha.paciente_id, alertas(ficha.dados)])),
+        alertas: Object.fromEntries(fichas.map(ficha => [ficha.paciente_id, alertas(ficha)])),
         catalogo: catalogo || [],
         retornos: (retornos || []).filter(r => ['pendente', 'contatado'].includes(r.status) && r.data <= somaDias(hojeISO(), 15)).length,
         estoque: estoque.filter(e => alertaLote(e)).length + saldos(estoque).filter(g => g.saldo < g.item.minimo).length,

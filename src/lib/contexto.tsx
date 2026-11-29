@@ -8,14 +8,15 @@ export type Tela = 'Agenda' | 'Pacientes' | 'Estoque' | 'Financeiro' | 'Retornos
 export interface Destino { tela: Tela; paciente?: string; marcacao?: string; retorno?: string; data?: string; aba?: string }
 interface Cache { email: string; dados: AgendaDados; hora: string }
 interface Pendente { id: string; acao: AcaoAgenda }
-const chaveCache = 'harmonize:agenda'
+const chaveCache = 'harmonize:agenda:2.1'
+const cacheAnterior = 'harmonize:agenda'
 const chaveFila = 'harmonize:fila'
 const chaveEquipe = 'harmonize:equipe'
 function ler<T>(chave: string): T | undefined {
   try { return JSON.parse(localStorage.getItem(chave) || 'null') ?? undefined }
   catch { return undefined }
 }
-export function limparCache() { [chaveCache, chaveFila, chaveEquipe].forEach(chave => localStorage.removeItem(chave)) }
+export function limparCache() { [chaveCache, cacheAnterior, chaveFila, chaveEquipe].forEach(chave => localStorage.removeItem(chave)) }
 export function salvarEquipe(equipe: Equipe) { localStorage.setItem(chaveEquipe, JSON.stringify(equipe)) }
 export function equipeCache(email: string) {
   const equipe = ler<Equipe>(chaveEquipe)
@@ -56,6 +57,7 @@ export function useClinica() { return useContext(Contexto)! }
 export function ClinicaProvider({ equipe, children }: { equipe: Equipe; children: ReactNode }) {
   const dentista = equipe.papel === 'dentista'
   const [base, setBase] = useState(() => {
+    localStorage.removeItem(cacheAnterior)
     const cache = ler<Cache>(chaveCache)
     return cache?.email === equipe.email ? cache : undefined
   })
@@ -116,10 +118,12 @@ export function ClinicaProvider({ equipe, children }: { equipe: Equipe; children
       const hoje = hojeISO(), ate = somaDias(hoje, 31)
       if (inicio <= hoje && fim >= ate) {
         const marcacoes = dados.marcacoes.filter(m => local(m.inicio).data >= hoje && local(m.inicio).data < ate)
+          .map(({ id, paciente_id, servico_id, inicio, fim, status }) => ({ id, paciente_id, servico_id, inicio, fim, status, observacao: null }))
         const bloqueios = dados.bloqueios.filter(b => Date.parse(b.inicio) < Date.parse(instante(ate, '00:00'))
           && Date.parse(b.fim) > Date.parse(instante(hoje, '00:00')))
         const ids = new Set(marcacoes.map(m => m.id))
-        const seguro = { ...dados, pacientes, marcacoes, bloqueios, vinculos: dados.vinculos.filter(v => ids.has(v.id)) }
+        const vinculos = dados.vinculos.filter(v => ids.has(v.id)).map(({ id, original_id, retorno_id }) => ({ id, original_id, retorno_id }))
+        const seguro = { ...dados, pacientes, marcacoes, bloqueios, vinculos }
         localStorage.setItem(chaveCache, JSON.stringify({ email: equipe.email, dados: seguro, hora }))
       }
     } catch (erro) {

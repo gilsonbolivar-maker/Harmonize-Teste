@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { CSVTabela, Indicadores } from '../componentes/Relatorio'
 import { Campo, Titulo, Vazio } from '../componentes/Interface'
-import { AVISO_MIGRACAO, erroTexto, linhas, opcional } from '../lib/api'
+import { AVISO_MIGRACAO, erroTexto, linhas, listarEvolucoes, opcional } from '../lib/api'
 import { useClinica } from '../lib/contexto'
 import { dataCurta, hojeISO, local, somaDias } from '../lib/datas'
 import { resumoFinanceiro } from '../lib/operacao'
@@ -18,14 +18,14 @@ export default function Relatorios() {
   const { dados, online } = useClinica()
   const [filtro, setFiltro] = useState('atual')
   const [periodo, setPeriodo] = useState(() => mes(0))
-  const [base, setBase] = useState<{ marcacoes: Marcacao[]; financeiro: Financeiro[]; evolucoes: Evolucao[] | null; pacientes: Paciente[]; retornos: Retorno[] | null }>()
+  const [base, setBase] = useState<{ marcacoes: Marcacao[]; financeiro: Financeiro[]; evolucoes: Evolucao[]; pacientes: Paciente[]; retornos: Retorno[] | null }>()
   const [erro, setErro] = useState('')
   useEffect(() => {
     if (!online) return
     let viva = true
     Promise.all([
       linhas<Marcacao>('clinica_marcacoes', { campos: 'id,paciente_id,servico_id,inicio,status', ordem: 'id' }),
-      linhas<Financeiro>('clinica_financeiro', { ordem: 'id' }), opcional(linhas<Evolucao>('clinica_evolucoes', { ordem: 'id' })),
+      linhas<Financeiro>('clinica_financeiro', { ordem: 'id' }), listarEvolucoes(),
       linhas<Paciente>('clinica_pacientes', { campos: 'id,nome,criado_em', ordem: 'id' }),
       opcional(linhas<Retorno>('clinica_retornos', { ordem: 'id' }))
     ]).then(([marcacoes, financeiro, evolucoes, pacientes, retornos]) => {
@@ -68,7 +68,7 @@ export default function Relatorios() {
     {online && !base && !erro && <Vazio>Carregando relatórios…</Vazio>}
     {periodo.inicio > periodo.fim && <p className="aviso">A data inicial deve ser anterior à data final.</p>}
     {base && online && periodo.inicio <= periodo.fim && <div className="pilha">
-      {(!base.evolucoes || !base.retornos) && <p className="ajuda">Evoluções e retornos · {AVISO_MIGRACAO}</p>}
+      {!base.retornos && <p className="ajuda">Retornos automáticos e consumo por lote · {AVISO_MIGRACAO}</p>}
       <Indicadores dados={{ Realizados: atendimentos.length, 'Taxa de faltas': percentual(faltas), 'Taxa de cancelamentos': percentual(cancelados), 'Pacientes novos': novos.length, 'Retornos pendentes': retornos.length }}/>
       <Indicadores dados={Object.fromEntries(Object.entries(financeiro).map(([k,v]) => [k,reais(v)]))}/>
       <CSVTabela titulo="Atendimentos por procedimento" nome="procedimentos" dados={procedimentos} barra="Realizados"/>

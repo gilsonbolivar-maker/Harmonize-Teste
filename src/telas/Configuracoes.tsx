@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Download } from 'lucide-react'
 import { Campo, Formulario, Titulo, numero, valor } from '../componentes/Interface'
-import { AVISO_MIGRACAO, erroTexto, linhas, opcional, substituir } from '../lib/api'
+import { AVISO_MIGRACAO, erroTexto, linhas, listarEvolucoes, opcional, substituir } from '../lib/api'
 import { useClinica } from '../lib/contexto'
 import { hojeISO } from '../lib/datas'
 import { baixar, csv, dias, telefone } from '../lib/util'
@@ -11,7 +11,7 @@ const tabelas = [
   ['Pacientes','clinica_pacientes'], ['Agenda','clinica_marcacoes'], ['Atendimentos','clinica_evolucoes'], ['Estoque','clinica_estoque'], ['Financeiro','clinica_financeiro']
 ] as const
 const extras = ['clinica_prontuarios','clinica_bloqueios','clinica_servicos','clinica_catalogo','clinica_configuracao','clinica_vinculos_agenda','clinica_mapas_faciais',
-  'clinica_termos','clinica_lotes_uso','clinica_retornos','clinica_pacotes','clinica_pagamentos','clinica_anonimizacoes']
+  'clinica_equipe','clinica_fotos','clinica_termos','clinica_lotes_uso','clinica_retornos','clinica_pacotes','clinica_pagamentos','clinica_anonimizacoes']
 export default function Configuracoes() {
   const { dados, online, avisar, atualizar } = useClinica()
   const [ocupado, setOcupado] = useState(false)
@@ -21,11 +21,12 @@ export default function Configuracoes() {
     if (ocupado) return
     setOcupado(true)
     try {
-      if (tabela) csv(tabela.replace('clinica_',''), await linhas(tabela, { ordem: 'id' }))
+      if (tabela === 'clinica_evolucoes') csv('evolucoes', await listarEvolucoes())
+      else if (tabela) csv(tabela.replace('clinica_',''), await linhas(tabela, { ordem: 'id' }))
       else {
         const resultados: Record<string, object[] | null> = {}
         for (const nome of [...tabelas.map(([,t]) => t), ...extras]) {
-          resultados[nome] = await opcional(linhas(nome))
+          resultados[nome] = await opcional(linhas(nome, nome === 'clinica_equipe' ? { campos: 'email,nome,papel', ordem: 'email' } : undefined))
         }
         baixar('harmonize-backup-' + hojeISO() + '.json', JSON.stringify({ gerado_em: new Date().toISOString(), tabelas: resultados }, null, 2), 'application/json')
       }
@@ -74,7 +75,7 @@ export default function Configuracoes() {
       <h2>Backup e exportação</h2>
       <div className="linha">{tabelas.map(([nome,t]) => <button disabled={!online || ocupado} key={t} onClick={() => void exportar(t)}><Download size={16}/>{nome} · CSV</button>)}</div>
       <div className="linha"><button className="secundario" disabled={!online || ocupado} onClick={() => void exportar()}><Download size={16}/> Backup completo · JSON</button>
-      <span className="ajuda">As fotos ficam no armazenamento privado da clínica.</span></div>
+      <span className="ajuda">Os arquivos das fotos ficam no armazenamento privado da clínica.</span></div>
     </div>
   </>
 }

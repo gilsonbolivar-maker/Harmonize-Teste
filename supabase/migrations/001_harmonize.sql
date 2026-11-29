@@ -1,7 +1,13 @@
--- Revisar e aplicar manualmente. Pressupõe as tabelas do Harmonize 003 e UUIDs
--- nas chaves clínicas, exceto clinica_servicos.id (numérica).
--- As políticas públicas antigas destas tabelas são substituídas: agendamento
--- público deixa de ter acesso. As políticas dos demais buckets são preservadas.
+-- Harmonize 2.1.0. Revisar e aplicar manualmente sobre o esquema da 003.
+-- Cria configurações, catálogo complementar, termos, evoluções, pacotes,
+-- retornos, vínculos de agenda, movimentos de lote, pagamentos e registros
+-- de anonimização. Adiciona auditoria, índices, funções, proteção de agenda
+-- e saldo, uma trava interna da agenda, políticas RLS e o bucket privado
+-- clinica-fotos.
+-- ALERTA: confira as políticas RLS antigas antes de aplicar. Políticas
+-- permissivas se somam. Esta migração preserva as políticas antigas e limita
+-- seu alcance com políticas restritivas e privilégios. O agendamento público
+-- da 003 perde acesso. Pressupõe UUIDs clínicos e clinica_servicos.id numérico.
 begin;
 
 create table if not exists public.clinica_configuracao (
@@ -130,7 +136,9 @@ $$;
 do $$
 declare
   tabela text;
-  politica record;
+  comando text;
+  acesso_leitura text;
+  dentista constant text := '((select public.harmonize_papel()) = ''dentista'')';
   sequencia text;
 begin
   foreach tabela in array array['clinica_configuracao','clinica_catalogo','clinica_termos',
@@ -147,24 +155,34 @@ begin
     'clinica_marcacoes','clinica_bloqueios','clinica_mapas_faciais','clinica_fotos','clinica_estoque','clinica_financeiro',
     'clinica_configuracao','clinica_catalogo','clinica_termos','clinica_pacotes','clinica_evolucoes','clinica_retornos',
     'clinica_vinculos_agenda','clinica_lotes_uso','clinica_pagamentos','clinica_anonimizacoes'] loop
-    for politica in select policyname from pg_catalog.pg_policies where schemaname = 'public' and tablename = tabela loop
-      execute format('drop policy %I on public.%I', politica.policyname, tabela);
-    end loop;
     execute format('alter table public.%I enable row level security', tabela);
     execute format('revoke all on public.%I from public, anon, authenticated', tabela);
+    execute format('grant select, insert, update, delete on public.%I to authenticated', tabela);
+    execute format('drop policy if exists harmonize_dentista on public.%I', tabela);
+    execute format('create policy harmonize_dentista on public.%I to authenticated using (%s) with check (%s)', tabela, dentista, dentista);
+    execute format('drop policy if exists harmonize_anon on public.%I', tabela);
+    execute format('create policy harmonize_anon on public.%I as restrictive to anon using (false) with check (false)', tabela);
+    execute format('drop policy if exists harmonize_perfil on public.%I', tabela);
+    execute format('drop policy if exists harmonize_leitura_agenda on public.%I', tabela);
+    acesso_leitura := dentista;
     if tabela = 'clinica_equipe' then
-      execute format('grant select (email,nome,papel) on public.%I to authenticated', tabela);
-      execute format('create policy harmonize_perfil on public.%I for select to authenticated using (lower(email) = lower(auth.jwt()->>''email''))', tabela);
-    else
-      execute format('grant select, insert, update, delete on public.%I to authenticated', tabela);
-      execute format('create policy harmonize_dentista on public.%I to authenticated
-        using ((select public.harmonize_papel()) = ''dentista'')
-        with check ((select public.harmonize_papel()) = ''dentista'')', tabela);
-    end if;
-    if tabela in ('clinica_servicos','clinica_configuracao') then
+      acesso_leitura := acesso_leitura || ' or lower(email) = lower(auth.jwt()->>''email'')';
+      execute 'create policy harmonize_perfil on public.clinica_equipe for select to authenticated
+        using (lower(email) = lower(auth.jwt()->>''email''))';
+    elsif tabela in ('clinica_servicos','clinica_configuracao') then
+      acesso_leitura := acesso_leitura || ' or (select public.harmonize_papel()) = ''assistente''';
       execute format('create policy harmonize_leitura_agenda on public.%I for select to authenticated
         using ((select public.harmonize_papel()) = ''assistente'')', tabela);
     end if;
+    execute format('drop policy if exists harmonize_limite_select on public.%I', tabela);
+    execute format('create policy harmonize_limite_select on public.%I as restrictive for select to authenticated using (%s)', tabela, acesso_leitura);
+    foreach comando in array array['insert','update','delete'] loop
+      execute format('drop policy if exists %I on public.%I', 'harmonize_limite_' || comando, tabela);
+      execute format('create policy %I on public.%I as restrictive for %s to authenticated %s %s',
+        'harmonize_limite_' || comando, tabela, comando,
+        case when comando <> 'insert' then 'using (' || dentista || ')' else '' end,
+        case when comando <> 'delete' then 'with check (' || dentista || ')' else '' end);
+    end loop;
   end loop;
   sequencia := pg_get_serial_sequence('public.clinica_servicos','id');
   if sequencia is not null then
@@ -207,6 +225,16 @@ begin
 end
 $$;
 
+-- A linha de controle também torna concorrência visível para transações com
+-- snapshot fixo. Nesses casos o PostgreSQL pode pedir nova tentativa (40001).
+create table if not exists public.clinica_trava_agenda (
+  id boolean primary key check (id),
+  versao boolean not null default false
+);
+revoke all on public.clinica_trava_agenda from public, anon, authenticated;
+alter table public.clinica_trava_agenda enable row level security;
+insert into public.clinica_trava_agenda(id) values (true) on conflict (id) do nothing;
+
 create or replace function public.harmonize_conflito_agenda()
 returns trigger language plpgsql security definer set search_path = ''
 as $$
@@ -223,6 +251,7 @@ begin
   end if;
   -- A mesma trava serializa inserções e mudanças de intervalo nas duas tabelas.
   perform pg_advisory_xact_lock(73457001);
+  update public.clinica_trava_agenda set versao = not versao where id;
   if exists (select 1 from public.clinica_marcacoes m where m.status::text <> 'cancelado'
     and (not em_marcacao or m.id <> new.id) and m.inicio < new.fim and m.fim > new.inicio) then
     raise exception using errcode = '23P01', message = 'Conflito com marcação existente.';
@@ -407,8 +436,13 @@ begin
 end
 $$;
 
+-- Mantém a evolução e a baixa na mesma transação.
+drop policy if exists harmonize_evolucao_rpc on public.clinica_evolucoes;
+create policy harmonize_evolucao_rpc on public.clinica_evolucoes as restrictive for insert to authenticated
+  with check (false);
+
 create or replace function public.harmonize_salvar_evolucao(p_dados jsonb)
-returns void language plpgsql set search_path = ''
+returns void language plpgsql security definer set search_path = ''
 as $$
 declare
   e public.clinica_evolucoes%rowtype := jsonb_populate_record(null::public.clinica_evolucoes,p_dados);
@@ -428,6 +462,11 @@ begin
   if e.data is null or e.data > dia then raise exception 'Data do atendimento inválida.'; end if;
   if not exists (select 1 from public.clinica_pacientes where id=e.paciente_id and nome <> 'Paciente anonimizado') then
     raise exception 'Paciente indisponível.';
+  end if;
+  if e.marcacao_id is not null and exists (select 1 from public.clinica_prontuarios pr
+    where pr.paciente_id=e.paciente_id and (pr.dados::jsonb->'evolucoes_compat')
+      @> jsonb_build_array(jsonb_build_object('marcacao_id',e.marcacao_id))) then
+    raise exception 'Esta marcação já tem um atendimento registrado no prontuário.';
   end if;
   if e.marcacao_id is not null and not exists (select 1 from public.clinica_marcacoes m where m.id=e.marcacao_id
     and m.paciente_id=e.paciente_id and m.status::text='atendido' and (m.servico_id is null or m.servico_id=any(e.servicos))) then
@@ -457,7 +496,8 @@ begin
     end if;
     consumo := (insumo->>'consumo')::numeric;
     baixa := (insumo->>'quantidade')::numeric;
-    if consumo is null or consumo <= 0 or consumo::text in ('NaN','Infinity','-Infinity') or baixa is null or baixa < 0 or baixa > item.estoque then
+    if consumo is null or consumo <= 0 or consumo::text in ('NaN','Infinity','-Infinity') or baixa is null or baixa < 0 or baixa::text in ('NaN','Infinity','-Infinity')
+      or item.estoque is null or item.estoque < 0 or baixa > item.estoque then
       raise exception 'Quantidade inválida ou saldo insuficiente para o lote %.',item.lote;
     end if;
     if baixa > 0 then update public.clinica_estoque set estoque=estoque-baixa where id=item.id; end if;
@@ -491,6 +531,20 @@ begin
   end loop;
 end
 $$;
+
+create or replace function public.harmonize_saldo_estoque()
+returns trigger language plpgsql set search_path = ''
+as $$
+begin
+  if new.estoque is null or new.estoque < 0 or new.estoque::text in ('NaN','Infinity','-Infinity') then
+    raise exception using errcode = '23514', message = 'Saldo do estoque deve ser um número não negativo.';
+  end if;
+  return new;
+end
+$$;
+drop trigger if exists harmonize_saldo_estoque on public.clinica_estoque;
+create trigger harmonize_saldo_estoque before insert or update of estoque on public.clinica_estoque
+for each row execute function public.harmonize_saldo_estoque();
 
 create or replace function public.harmonize_novo_estoque(p_id uuid, p_dados jsonb)
 returns void language plpgsql set search_path = ''
@@ -643,7 +697,8 @@ $$;
 
 -- Ajusta o bucket já existente e impede que políticas mais amplas concedam
 -- a anônimos ou a assistentes acesso a fotos clínicas.
-update storage.buckets set public=false where id='clinica-fotos';
+insert into storage.buckets(id, name, public) values ('clinica-fotos', 'clinica-fotos', false)
+on conflict (id) do update set public=false;
 
 drop policy if exists harmonize_fotos_anon on storage.objects;
 create policy harmonize_fotos_anon on storage.objects as restrictive to anon
@@ -659,7 +714,11 @@ create policy harmonize_fotos_dentista on storage.objects to authenticated
 
 drop policy if exists harmonize_foto_consentida on public.clinica_fotos;
 create policy harmonize_foto_consentida on public.clinica_fotos as restrictive for insert to authenticated
-  with check (exists (select 1 from public.clinica_termos t where t.paciente_id=clinica_fotos.paciente_id and t.tipo='imagem_clinica'));
+  with check (
+    exists (select 1 from public.clinica_termos t where t.paciente_id=clinica_fotos.paciente_id and t.tipo='imagem_clinica')
+    or exists (select 1 from public.clinica_prontuarios p where p.paciente_id=clinica_fotos.paciente_id
+      and (p.dados::jsonb->'termos_compat') @> '[{"tipo":"imagem_clinica"}]'::jsonb)
+  );
 
 do $$
 declare

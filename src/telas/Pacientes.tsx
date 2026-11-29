@@ -5,7 +5,7 @@ import Evolucoes from '../componentes/Evolucoes'
 import Fotos from '../componentes/Fotos'
 import Termos from '../componentes/Termos'
 import { Rosto, TotaisMapa } from '../componentes/MapaFacial'
-import { anonimizar, chamar, erroTexto, gravar, linhas, listarFotos, opcional, prontuarios, salvarProntuario, substituir } from '../lib/api'
+import { anonimizar, chamar, cpfsPacientes, erroTexto, gravar, linhas, listarFotos, opcional, prontuarios, salvarProntuario, substituir } from '../lib/api'
 import { alertas, anamneseDe, perguntas, pontosLegados } from '../lib/clinico'
 import { useClinica } from '../lib/contexto'
 import { dataCurta, hojeISO, local } from '../lib/datas'
@@ -18,7 +18,7 @@ export default function Pacientes() {
   const [filtro, setFiltro] = useState('')
   const [ordem, setOrdem] = useState('nome')
   const [novo, setNovo] = useState(false)
-  const [extras, setExtras] = useState<Record<string, Prontuario>>({})
+  const [cpfs, setCpfs] = useState<Record<string, string | null>>({})
   const [retornos, setRetornos] = useState<Retorno[]>([])
   const [visitas, setVisitas] = useState<Record<string, string>>({})
   const [erro, setErro] = useState('')
@@ -26,11 +26,11 @@ export default function Pacientes() {
     if (!online || destino.paciente) return
     let viva = true
     Promise.all([
-      prontuarios(), opcional(linhas<Retorno>('clinica_retornos')),
+      cpfsPacientes(), opcional(linhas<Retorno>('clinica_retornos')),
       linhas<Marcacao>('clinica_marcacoes', { campos: 'paciente_id,inicio', por: ['status', 'atendido'], ordem: 'inicio' })
     ]).then(([p,r,v]) => {
       if (!viva) return
-      setExtras(Object.fromEntries(p.map(f => [f.paciente_id, f.dados])))
+      setCpfs(Object.fromEntries(p.map(f => [f.paciente_id, f.cpf])))
       setRetornos(r || [])
       setVisitas(Object.fromEntries(v.map(m => [m.paciente_id, m.inicio])))
     }).catch(e => { if (viva) setErro(erroTexto(e)) })
@@ -41,7 +41,7 @@ export default function Pacientes() {
     <div className="pilha"><button onClick={() => navegar({ tela: 'Pacientes' })}>Voltar aos pacientes</button><Vazio>Carregando paciente ou cadastro indisponível.</Vazio></div>
   const lista = dados.pacientes.filter(p => {
     const q = busca(texto), d = digitos(texto)
-    const pesquisa = !q || busca(p.nome).includes(q) || (!!d && [p.telefone, online ? extras[p.id]?.cpf : ''].some(v => digitos(v || '').includes(d)))
+    const pesquisa = !q || busca(p.nome).includes(q) || (!!d && [p.telefone, online ? cpfs[p.id] : ''].some(v => digitos(v || '').includes(d)))
     return pesquisa && (filtro === 'tratamento' ? p.em_tratamento :
       filtro === 'retorno' ? retornos.some(r => r.paciente_id === p.id && ['pendente','contatado'].includes(r.status)) :
       filtro === 'aniversario' ? p.nascimento?.slice(5,7) === hojeISO().slice(5,7) : true)

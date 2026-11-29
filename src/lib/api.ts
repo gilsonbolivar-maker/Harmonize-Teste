@@ -21,6 +21,7 @@ export class ErroBanco extends Error {
       ausente(falha) ? AVISO_MIGRACAO :
       /23P01|conflito|sobreposição/i.test(`${falha.code} ${falha.message}`) ? (/bloqueio/i.test(falha.message) ? 'Este horário coincide com um bloqueio.' : 'Este horário coincide com outra marcação.') + ' Escolha outro horário livre.' :
       /42501|permission|row-level/i.test(`${falha.code} ${falha.message}`) ? 'Sem permissão para esta ação.' :
+      falha.code === '40001' ? 'A agenda foi atualizada em outro acesso. Tente novamente.' :
       /fetch|network/i.test(falha.message) ? 'Falha de conexão. Tente novamente.' : falha.message
     )
   }
@@ -35,7 +36,7 @@ function conferir(erro: Falha | null) { if (erro) throw new ErroBanco(erro) }
 export async function linhas<T>(tabela: string, op: { campos?: string; por?: [string, string]; ordem?: string; desc?: boolean } = {}): Promise<T[]> {
   let consulta = banco.from(tabela).select(op.campos || '*')
   if (op.por) consulta = consulta.eq(...op.por)
-  const chaves: Record<string, string> = { clinica_prontuarios: 'paciente_id', clinica_mapas_faciais: 'paciente_id', clinica_catalogo: 'servico_id' }
+  const chaves: Record<string, string> = { clinica_equipe: 'email', clinica_prontuarios: 'paciente_id', clinica_mapas_faciais: 'paciente_id', clinica_catalogo: 'servico_id' }
   const chave = chaves[tabela] || 'id'
   if (op.ordem) consulta = consulta.order(op.ordem, { ascending: !op.desc })
   if (op.ordem !== chave) consulta = consulta.order(chave)
@@ -162,8 +163,20 @@ export async function executarAgenda(acao: AcaoAgenda, migracao: boolean) {
     case 'desbloquear': await excluir('clinica_bloqueios', acao.id)
   }
 }
-export async function prontuarios(id?: string) {
-  return linhas<{ paciente_id: string; dados: Prontuario }>('clinica_prontuarios', id ? { por: ['paciente_id', id] } : { ordem: 'paciente_id' })
+export function prontuarios(id: string) {
+  return linhas<{ paciente_id: string; dados: Prontuario }>('clinica_prontuarios', { por: ['paciente_id', id] })
+}
+
+export function alertasAgenda() {
+  return linhas<Pick<Prontuario, 'anamnese' | 'anamnesis'> & { paciente_id: string }>('clinica_prontuarios', {
+    campos: 'paciente_id,anamnese:dados->anamnese,anamnesis:dados->anamnesis'
+  })
+}
+
+export function cpfsPacientes() {
+  return linhas<{ paciente_id: string; cpf: string | null }>('clinica_prontuarios', {
+    campos: 'paciente_id,cpf:dados->>cpf'
+  })
 }
 export function salvarProntuario(id: string, dados: Prontuario) {
   return substituir('clinica_prontuarios', { paciente_id: id, dados, atualizado_em: new Date().toISOString() })
@@ -204,6 +217,14 @@ export async function salvarTermo(termo: Termo, migrado: boolean) {
     const { error } = await banco.from('clinica_termos').upsert(termo, { ignoreDuplicates: true })
     conferir(error)
   } else await anexarCompat(termo.paciente_id, 'termos_compat', termo)
+}
+
+export async function listarEvolucoes() {
+  const [tabela, fichas] = await Promise.all([
+    opcional(linhas<Evolucao>('clinica_evolucoes')),
+    linhas<Pick<Prontuario, 'evolucoes_compat'>>('clinica_prontuarios', { campos: 'evolucoes_compat:dados->evolucoes_compat' })
+  ])
+  return [...(tabela || []), ...fichas.flatMap(f => f.evolucoes_compat || [])]
 }
 
 export async function salvarEvolucao(evolucao: Evolucao, migrado: boolean) {
