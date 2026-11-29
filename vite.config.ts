@@ -1,0 +1,22 @@
+import { defineConfig } from 'vite'
+import tailwind from '@tailwindcss/vite'
+import { VitePWA } from 'vite-plugin-pwa'
+
+export default defineConfig({
+  base: './',
+  build: {
+    rollupOptions: {
+      output: { manualChunks: id => id.includes('/node_modules/@supabase/') ? 'supabase' : undefined }
+    }
+  },
+  plugins: [tailwind(), VitePWA({
+    registerType: 'autoUpdate',
+    workbox: { globPatterns: ['**/*.{html,js,css,png}'] },
+    manifest: {
+      name: 'Jimena Andrade — Harmonize', short_name: 'Harmonize', lang: 'pt-BR',
+      start_url: './', scope: './', display: 'standalone',
+      theme_color: '#4A5D3A', background_color: '#F5EFE6',
+      icons: [192, 512].map(size => ({src: `icone-${size}.png`, sizes: `${size}x${size}`, type: 'image/png'}))
+    }
+  })]
+})
