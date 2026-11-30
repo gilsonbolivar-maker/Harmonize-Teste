@@ -202,3 +202,10 @@ dialog.folha-ponto-dialog[open] { justify-content: flex-end; z-index: 110; }
 .barra-filtro > .campo { flex: 1 1 140px; min-width: 0; }
 .barra-filtro .abas { flex: 1 1 auto; min-width: 0; }
 .barra-filtro .filtro { flex: 1 1 140px; width: auto; }
+
+.solicitacoes { margin-bottom: 1rem; }
+.solicitacao { display: grid; grid-template-columns: auto 1fr; gap: .65rem 1rem; align-items: start; }
+.solicitacao .hora { display: grid; min-width: 4.2rem; }
+.solicitacao .resumo { display: grid; gap: .15rem; min-width: 0; }
+.solicitacao-acoes { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: .5rem; }
+.solicitacao-acoes button { flex: 1 1 8rem; }

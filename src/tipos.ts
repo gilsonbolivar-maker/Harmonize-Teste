@@ -36,3 +36,18 @@ export interface Retorno { id: string; paciente_id: string; servico_id: number; 
 export interface Financeiro { id: string; tipo: 'receita' | 'despesa'; categoria: string; descricao: string; valor: number; data: string; forma: string; status: 'pago' | 'pendente'; paciente_id: string | null }
 export interface Pacote { id: string; paciente_id: string; servico_id: number; sessoes: number; usadas: number; valor: number; forma: string }
 export interface Movimento { id: string; estoque_id: string; evolucao_id: string | null; quantidade: number; motivo: string; fornecedor: string | null; criado_em: string; lote: string; validade: string | null; produto: string }
+
+export interface Solicitacao {
+  id: string
+  nome: string
+  telefone: string
+  servico_id: number
+  procedimento: string
+  inicio: string
+  fim: string
+  observacao: string | null
+  status: 'pendente' | 'confirmada' | 'recusada' | 'expirada'
+  motivo_recusa: string | null
+  criado_em: string
+  decidido_em: string | null
+}

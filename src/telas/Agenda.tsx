@@ -3,6 +3,7 @@ import { AlertTriangle, CalendarDays, ChevronLeft, ChevronRight, LockKeyhole, Me
 import { Campo, Formulario, Modal, Titulo, Vazio, valor } from '../componentes/Interface'
 import { alertasAgenda, AVISO_MIGRACAO, erroTexto, linhas, opcional } from '../lib/api'
 import WhatsApp from '../componentes/WhatsApp'
+import SolicitacoesPendentes from '../componentes/SolicitacoesPendentes'
 import { conflito, horariosLivres, proximosLivres } from '../lib/agenda'
 import { alertas, complemento } from '../lib/clinico'
 import { STATUS } from '../lib/config'
@@ -85,6 +86,7 @@ export default function Agenda() {
       <button onClick={() => navegar({ tela: 'Estoque', aba: 'alertas' })}><strong>{clinica.estoque}</strong><span>Alertas de estoque</span></button>
       <button onClick={() => navegar({ tela: 'Financeiro', aba: 'pendentes' })}><strong>{clinica.receber}</strong><span>Contas a receber</span></button>
     </div>}
+    <SolicitacoesPendentes aoMudar={() => void atualizar()} />
     <div className="agenda-layout">
       <aside className="calendario cartao">
         <button className="calendario-toggle" aria-expanded={expandido} onClick={() => setExpandido(!expandido)}><CalendarDays size={18}/> Calendário · {nomeMes(ano, indiceMes)}</button>
