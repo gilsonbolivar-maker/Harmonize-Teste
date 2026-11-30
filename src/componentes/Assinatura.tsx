@@ -13,7 +13,7 @@ export default function Assinatura({ alterar }: { alterar: (imagem: string) => v
         if (!ultimo.current) return
         const ctx = e.currentTarget.getContext('2d')!
         const atual = ponto(e)
-        ctx.strokeStyle = '#423126'; ctx.lineWidth = 4; ctx.lineCap = 'round'
+        ctx.strokeStyle = '#5C4033'; ctx.lineWidth = 4; ctx.lineCap = 'round'
         ctx.beginPath(); ctx.moveTo(ultimo.current.x, ultimo.current.y); ctx.lineTo(atual.x, atual.y); ctx.stroke()
         ultimo.current = atual
         alterar(e.currentTarget.toDataURL('image/png'))

@@ -8,7 +8,7 @@
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
     "lint": "tsc --noEmit",
-    "build:pages": "tsc --noEmit && GITHUB_PAGES=true vite build"
+    "build:pages": "tsc --noEmit && GITHUB_PAGES=true vite build && cp dist/index.html dist/404.html"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.89.0",

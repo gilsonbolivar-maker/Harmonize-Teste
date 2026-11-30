@@ -1,6 +1,18 @@
 // Versão do app: aparece no canto inferior direito de todas as telas.
 // Suba o número a cada entrega, para saber qual versão o celular está mostrando.
-export const VERSAO = '2.1.0';
+export const VERSAO = '2.1.1';
+
+export const CORES = {
+  creme: '#F5EFE6',
+  areia: '#E8D8C3',
+  terracota: '#C1663F',
+  argila: '#A0522D',
+  caramelo: '#C68E4E',
+  oliva: '#6B7B4B',
+  musgo: '#4A5D3A',
+  cafe: '#5C4033',
+};
+
 
 // Mesmos dados públicos do ClinicaMarcacao (config.js).
 // A chave é publicável: quem protege os dados são as regras de acesso do banco.

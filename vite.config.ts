@@ -4,7 +4,7 @@ import { VitePWA } from 'vite-plugin-pwa'
 
 const env = (globalThis as { process?: { env?: Record<string, string | undefined> } }).process?.env ?? {}
 const paginas = env.GITHUB_PAGES === 'true'
-const base = paginas ? '/Harmonize-Teste/' : './'
+const base = paginas ? (env.PAGES_BASE || '/Harmonize-Teste/') : './'
 
 export default defineConfig({
   base,
