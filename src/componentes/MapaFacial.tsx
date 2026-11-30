@@ -1,4 +1,5 @@
-import { useId, useState, type PointerEvent, type ReactNode } from 'react'
+import { useEffect, useId, useRef, useState, type PointerEvent, type ReactNode } from 'react'
+import { createPortal } from 'react-dom'
 import { Campo } from './Interface'
 import { AnatomicalOverlay, type LandmarkDot } from './face-models/AnatomicalOverlay'
 import type { Estoque, Ponto, Uso } from '../tipos'
@@ -116,23 +117,34 @@ export function TotaisMapa({ pontos }: { pontos: Ponto[] }) {
 function FolhaPonto({ titulo, fechar, excluir, excluirRotulo = 'Excluir', children, acoes }: {
   titulo: string; fechar: () => void; excluir?: () => void; excluirRotulo?: string; children: ReactNode; acoes?: ReactNode
 }) {
-  return <div className="folha-ponto-fundo" onPointerDown={e => { if (e.target === e.currentTarget) fechar() }}>
-    <div className="folha-ponto" role="dialog" aria-label={titulo} onKeyDown={e => {
-      if (e.key === 'Enter' && (e.target as HTMLElement).tagName !== 'TEXTAREA') { e.preventDefault(); e.stopPropagation() }
-    }}>
-      <div className="modal-cabecalho">
-        <h3>{titulo}</h3>
-        <button type="button" className="icone" aria-label="Fechar" onClick={fechar}>×</button>
-      </div>
-      <div className="pilha">
-        {children}
-        <div className="linha entre">
+  const ref = useRef<HTMLDialogElement>(null)
+  useEffect(() => {
+    const el = ref.current
+    if (!el) return
+    if (!el.open) el.showModal()
+    return () => { if (el.open) el.close() }
+  }, [])
+  return createPortal(
+    <dialog className="folha-ponto-dialog" ref={ref} aria-label={titulo}
+      onCancel={evento => { evento.preventDefault(); fechar() }}
+      onPointerDown={e => { if (e.target === e.currentTarget) fechar() }}
+      onKeyDown={e => {
+        if (e.key === 'Enter' && (e.target as HTMLElement).tagName !== 'TEXTAREA') { e.preventDefault(); e.stopPropagation() }
+      }}>
+      <div className="folha-ponto">
+        <div className="modal-cabecalho">
+          <h3>{titulo}</h3>
+          <button type="button" className="icone" aria-label="Fechar" onClick={fechar}>×</button>
+        </div>
+        <div className="folha-ponto-corpo pilha">{children}</div>
+        <div className="folha-ponto-rodape linha entre">
           {excluir ? <button type="button" className="perigo" onClick={excluir}>{excluirRotulo}</button> : <span/>}
           <span className="linha">{acoes}<button type="button" onClick={fechar}>Fechar</button></span>
         </div>
       </div>
-    </div>
-  </div>
+    </dialog>,
+    document.body
+  )
 }
 
 function FormularioPonto({ ponto, lotes, livre, regioes, onSalvar, onCancelar, onExcluir, rascunho }: {
