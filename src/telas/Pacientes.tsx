@@ -4,7 +4,7 @@ import { Campo, Documento, Formulario, Modal, Titulo, Vazio, valor } from '../co
 import Evolucoes from '../componentes/Evolucoes'
 import Fotos from '../componentes/Fotos'
 import Termos from '../componentes/Termos'
-import { Rosto, TotaisMapa } from '../componentes/MapaFacial'
+import { MapaLeitura } from '../componentes/MapaFacial'
 import { anonimizar, chamar, cpfsPacientes, erroTexto, gravar, linhas, listarFotos, opcional, prontuarios, salvarProntuario, substituir } from '../lib/api'
 import { alertas, anamneseDe, perguntas, pontosLegados } from '../lib/clinico'
 import { useClinica } from '../lib/contexto'
@@ -137,10 +137,8 @@ function Ficha({ paciente }: { paciente: Paciente }) {
         }}/>}
         {aba === 'Termos' && <Termos paciente={paciente} ficha={ficha} itens={termos} migrado={termosTabela !== null} catalogo={catalogo} recarregar={carregar}/>}
         {(aba === 'Evolução' || aba === 'Mapa facial') && <Evolucoes key={aba} paciente={paciente} marcacao={marcacao?.status === 'atendido' ? marcacao : undefined} itens={evolucoes} migrado={evolucoesTabela !== null && dados.migracao} fotos={fotos} mapa={aba === 'Mapa facial'} recarregar={carregar}/>}
-        {aba === 'Mapa facial' && pontosDoLegado.length > 0 && <details className="mt-4"><summary>Mapa anterior · Harmonize 003</summary>
-          <div className="pilha mt-2"><Rosto pontos={pontosDoLegado}/><TotaisMapa pontos={pontosDoLegado}/>
-            {pontosDoLegado.map((p,i) => <p key={i}>{i + 1} · {[p.regiao,p.uso.produto,p.uso.lote,p.tecnica,p.plano].filter(Boolean).join(' · ')}</p>)}
-          </div>
+        {aba === 'Mapa facial' && pontosDoLegado.length > 0 && <details className="mt-4" open><summary>Mapa anterior · Harmonize 003</summary>
+          <div className="pilha mt-2"><MapaLeitura pontos={pontosDoLegado}/></div>
         </details>}
         {aba === 'Fotos' && <Fotos paciente={paciente} marcacao={marcacao} fotos={fotos} termos={termos} recarregar={carregar} colher={() => setAba('Termos')}/>}
       </div>

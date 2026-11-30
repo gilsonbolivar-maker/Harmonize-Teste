@@ -4,7 +4,7 @@ import { useClinica } from '../lib/contexto'
 import { dataCurta, hojeISO, local } from '../lib/datas'
 import type { Estoque, Evolucao, Foto, Marcacao, Paciente, Pacote, Ponto, Uso } from '../tipos'
 import { Campo, Formulario, Modal, Vazio, valor } from './Interface'
-import MapaFacial, { Rosto, TotaisMapa, NovoUso, lotesValidos } from './MapaFacial'
+import MapaFacial, { MapaLeitura, NovoUso, lotesValidos } from './MapaFacial'
 
 function quandoEditado(quando?: string) {
   if (!quando) return ''
@@ -32,8 +32,7 @@ export default function Evolucoes({ paciente, marcacao, itens, migrado, fotos, r
       <div className="pilha mt-3">
         {Object.entries({ Região: e.regiao, Técnica: e.tecnica, Anestesia: e.anestesia, Intercorrências: e.intercorrencias, Orientações: e.orientacoes, Evolução: e.notas }).map(([chave, texto]) => texto && <p key={chave}><strong>{chave}</strong> · {texto}</p>)}
         {[...(e.usos || []), ...(e.pontos || []).map(p => p.uso)].map((u,i) => <p key={i}>{u.produto} · {u.lote && `lote ${u.lote} · `}{u.validade && `validade ${dataCurta(u.validade)} · `}{u.consumo} {u.unidade}</p>)}
-        {!!e.pontos?.length && <><Rosto pontos={e.pontos}/><TotaisMapa pontos={e.pontos}/>
-          {e.pontos.map((p,i) => <p className="ajuda" key={i}>{i+1} · {p.tipo} · {p.regiao} · {[p.tecnica,p.plano,p.diluicao].filter(Boolean).join(' · ')}</p>)}</>}
+        {!!e.pontos?.length && <MapaLeitura pontos={e.pontos}/>}
         {dentista && <button type="button" onClick={() => setEditando(e)}>Corrigir este atendimento</button>}
       </div>
     </details>)}

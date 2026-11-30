@@ -150,6 +150,12 @@ th { color: #425235; font-size: .86rem; }
 }
 
 .mapa-editor { align-items: start; }
+.folha-ponto-fundo { position: fixed; inset: 0; z-index: 40; background: #25191180; display: grid; align-items: end; }
+.folha-ponto { width: 100%; max-height: min(85dvh, 640px); overflow: auto; background: #fffaf3; border-radius: 18px 18px 0 0; padding: 1rem; padding-bottom: max(1rem, env(safe-area-inset-bottom)); box-shadow: 0 -8px 28px #25191124; }
+@media (min-width: 900px) {
+  .folha-ponto-fundo { place-items: end center; padding: 1rem; }
+  .folha-ponto { width: min(440px, 100%); border-radius: 18px; padding-bottom: 1rem; }
+}
 .grade-calendario button { flex-direction: column; }
 .ponto-calendario { left: calc(50% - 3px); }
 
