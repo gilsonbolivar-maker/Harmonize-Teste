@@ -192,7 +192,7 @@ function FormularioPonto({ ponto, lotes, livre, regioes, onSalvar, onCancelar, o
     excluir={onExcluir} excluirRotulo={rascunho ? 'Cancelar ponto' : 'Excluir'}
     acoes={<button type="button" className="primario" onClick={salvar}>Salvar ponto</button>}>
     {erro && <p className="aviso" role="alert">{erro}</p>}
-    <Campo nome="Região"><select value={regiao} onChange={e => setRegiao(e.target.value)}>{regioes.map(r => <option key={r}>{r}</option>)}</select></Campo>
+    <Campo nome="Região"><select value={regiao} onChange={e => setRegiao(e.target.value)}>{[regiao, ...regioes].filter((r, i, a) => r && a.indexOf(r) === i).map(r => <option key={r}>{r}</option>)}</select></Campo>
     <Campo nome="Tipo"><select value={tipo} onChange={e => mudarTipo(e.target.value)}>{tipos.map(t => <option key={t}>{t}</option>)}</select></Campo>
     {manual ? <>
       <Campo nome="Produto"><input value={produto} onChange={e => setProduto(e.target.value)} placeholder="Nome do produto"/></Campo>

@@ -8,10 +8,19 @@ export function Campo({ nome, children }: { nome: string; children: ReactNode })
 }
 export function Modal({ titulo, fechar, children, classe }: { titulo: string; classe?: string; fechar: () => void; children: ReactNode }) {
   const ref = useRef<HTMLDialogElement>(null)
-  useEffect(() => { const atual = ref.current; atual?.showModal(); return () => atual?.close() }, [])
-  return <dialog className={classe} ref={ref} aria-label={titulo} onCancel={evento => { evento.preventDefault(); fechar() }}>
-    <div className="modal-cabecalho"><h2>{titulo}</h2><button type="button" className="icone" aria-label="Fechar" onClick={fechar}><X size={21}/></button></div>
-    {children}
+  useEffect(() => {
+    const atual = ref.current
+    if (!atual) return
+    if (!atual.open) atual.showModal()
+    return () => { if (atual.open) atual.close() }
+  }, [])
+  return <dialog className={classe} ref={ref} aria-label={titulo}
+    onCancel={evento => { evento.preventDefault(); fechar() }}
+    onPointerDown={evento => { if (evento.target === evento.currentTarget) fechar() }}>
+    <div className="dialog-folha">
+      <div className="modal-cabecalho"><h2>{titulo}</h2><button type="button" className="icone" aria-label="Fechar" onClick={fechar}><X size={21}/></button></div>
+      {children}
+    </div>
   </dialog>
 }
 export function Formulario({ salvar, children, rotulo = 'Salvar', mensagem }: { salvar: (dados: FormData) => Promise<void>; children: ReactNode; rotulo?: string; mensagem?: string }) {
