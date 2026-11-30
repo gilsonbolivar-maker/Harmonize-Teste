@@ -15,7 +15,7 @@ create table if not exists public.clinica_configuracao (
   dados jsonb not null check (jsonb_typeof(dados) = 'object')
 );
 create table if not exists public.clinica_catalogo (
-  servico_id bigint primary key references public.clinica_servicos(id) on delete cascade,
+  servico_id integer primary key references public.clinica_servicos(id) on delete cascade,
   preco numeric(12,2) not null default 0 check (preco >= 0),
   revisao integer not null default 0 check (revisao >= 0),
   manutencao integer not null default 0 check (manutencao >= 0),
@@ -25,7 +25,7 @@ create table if not exists public.clinica_catalogo (
 create table if not exists public.clinica_termos (
   id uuid primary key default gen_random_uuid(),
   paciente_id uuid not null references public.clinica_pacientes(id) on delete cascade,
-  servico_id bigint references public.clinica_servicos(id) on delete set null,
+  servico_id integer references public.clinica_servicos(id) on delete set null,
   tipo text not null check (tipo in ('procedimento','imagem_clinica','imagem_divulgacao')),
   texto text not null check (btrim(texto) <> ''),
   assinatura text not null check (assinatura like 'data:image/png;base64,%')
@@ -33,7 +33,7 @@ create table if not exists public.clinica_termos (
 create table if not exists public.clinica_pacotes (
   id uuid primary key default gen_random_uuid(),
   paciente_id uuid not null references public.clinica_pacientes(id) on delete cascade,
-  servico_id bigint not null references public.clinica_servicos(id),
+  servico_id integer not null references public.clinica_servicos(id),
   sessoes integer not null check (sessoes > 0),
   usadas integer not null default 0 check (usadas >= 0 and usadas <= sessoes),
   valor numeric(12,2) not null check (valor > 0),
@@ -44,7 +44,7 @@ create table if not exists public.clinica_evolucoes (
   paciente_id uuid not null references public.clinica_pacientes(id) on delete cascade,
   marcacao_id uuid unique references public.clinica_marcacoes(id) on delete set null,
   data date not null,
-  servicos bigint[] not null check (cardinality(servicos) > 0),
+  servicos integer[] not null check (cardinality(servicos) > 0),
   regiao text not null default '',
   tecnica text not null default '',
   anestesia text not null default '',
@@ -60,7 +60,7 @@ alter table public.clinica_evolucoes add column if not exists editado_em timesta
 create table if not exists public.clinica_retornos (
   id uuid primary key default gen_random_uuid(),
   paciente_id uuid not null references public.clinica_pacientes(id) on delete cascade,
-  servico_id bigint not null references public.clinica_servicos(id),
+  servico_id integer not null references public.clinica_servicos(id),
   evolucao_id uuid references public.clinica_evolucoes(id) on delete cascade,
   marcacao_id uuid references public.clinica_marcacoes(id) on delete set null,
   data date not null,
@@ -417,7 +417,7 @@ begin
 end
 $$;
 
-create or replace function public.harmonize_catalogo(p_id bigint, p_servico jsonb, p_extra jsonb)
+create or replace function public.harmonize_catalogo(p_id integer, p_servico jsonb, p_extra jsonb)
 returns void language plpgsql set search_path = ''
 as $$
 declare
@@ -759,7 +759,7 @@ declare
 begin
   foreach assinatura in array array[
     'harmonize_agenda(timestamptz,timestamptz)', 'harmonize_gravar_agenda(jsonb)', 'harmonize_salvar_paciente(jsonb,jsonb,boolean)',
-    'harmonize_catalogo(bigint,jsonb,jsonb)', 'harmonize_salvar_evolucao(jsonb)', 'harmonize_novo_estoque(uuid,jsonb)',
+    'harmonize_catalogo(integer,jsonb,jsonb)', 'harmonize_salvar_evolucao(jsonb)', 'harmonize_novo_estoque(uuid,jsonb)',
     'harmonize_mover_estoque(uuid,uuid,jsonb)', 'harmonize_pagamento(jsonb,jsonb)', 'harmonize_vender_pacote(jsonb)',
     'harmonize_arquivos_paciente(uuid)', 'harmonize_anonimizar(uuid)'] loop
     execute format('revoke all on function public.%s from public, anon, authenticated', assinatura);
@@ -767,5 +767,17 @@ begin
   end loop;
 end
 $$;
+
+-- Desliga o agendamento online do ClinicaMarcacao (aprovado em 2026-11-30).
+-- As funções security definer continuariam acessíveis ao anon mesmo após o
+-- revoke nas tabelas; por isso o EXECUTE é retirado do anon/public.
+revoke all on function public.clinica_cadastrar(text, text, date, text) from public, anon;
+revoke all on function public.clinica_paciente_marcar(integer, timestamp with time zone) from public, anon;
+revoke all on function public.clinica_paciente_remarcar(uuid, timestamp with time zone) from public, anon;
+revoke all on function public.clinica_ocupados(date) from public, anon;
+revoke all on function public.clinica_minhas_marcacoes() from public, anon;
+revoke all on function public.clinica_meus_dados() from public, anon;
+revoke all on function public.clinica_horario_valido(timestamp with time zone, timestamp with time zone) from public, anon;
+revoke all on function public.clinica_equipe_redefinir_senha(uuid, text) from public, anon;
 
 commit;
