@@ -78,7 +78,7 @@ export function pontosLegados(dados: unknown): Ponto[] {
   return dados.flatMap(p => {
     if (!p || typeof p.x !== 'number' || typeof p.y !== 'number') return []
     return [{
-      x: p.x * 3, y: p.y * 3.6, tipo: tipos[p.productType] || p.productType || 'Produto',
+      x: p.x, y: p.y, tipo: tipos[p.productType] || p.productType || 'Produto',
       regiao: p.label || p.zone || '', tecnica: p.tool || '', plano: p.depth || '', diluicao: '',
       uso: { estoque_id: '', produto: p.productName || '', lote: p.lotNumber || '', validade: '',
         quantidade: 0, consumo: Number(p.doseValue) || 0, unidade: p.doseUnit || 'un' }

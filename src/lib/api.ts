@@ -227,10 +227,30 @@ export async function listarEvolucoes() {
   return [...(tabela || []), ...fichas.flatMap(f => f.evolucoes_compat || [])]
 }
 
-export async function salvarEvolucao(evolucao: Evolucao, migrado: boolean) {
-  if (migrado) return chamar('harmonize_salvar_evolucao', { p_dados: evolucao })
-  if (evolucao.usos.length || evolucao.pontos.length || evolucao.pacote_id) throw new Error(AVISO_MIGRACAO)
-  await anexarCompat(evolucao.paciente_id, 'evolucoes_compat', evolucao)
+async function atualizarCompat(paciente: string, registro: Evolucao) {
+  for (let tentativa = 0; tentativa < 4; tentativa++) {
+    const [atual] = await prontuarios(paciente)
+    const anteriores = atual?.dados?.evolucoes_compat || []
+    if (!anteriores.some(item => item.id === registro.id)) throw new Error('Atendimento não encontrado no prontuário.')
+    const dados = { ...atual.dados, evolucoes_compat: anteriores.map(item => item.id === registro.id ? registro : item) }
+    const atualizado_em = new Date().toISOString()
+    const consulta = banco.from('clinica_prontuarios').update({ dados, atualizado_em }).eq('paciente_id', paciente)
+    const { data, error } = await (atual.dados == null ? consulta.is('dados', null) : consulta.eq('dados', JSON.stringify(atual.dados))).select('paciente_id')
+    conferir(error)
+    if (data?.length) return
+  }
+  throw new Error('O prontuário foi atualizado durante a gravação. Tente novamente.')
+}
+
+export async function salvarEvolucao(evolucao: Evolucao, migrado: boolean, corrigir = false) {
+  const comLote = (uso: { estoque_id?: string }) => !!uso.estoque_id
+  if (!migrado && (evolucao.pacote_id || evolucao.usos.some(comLote) || evolucao.pontos.some(p => comLote(p.uso)))) {
+    throw new Error(AVISO_MIGRACAO)
+  }
+  const registro = { ...evolucao, editado_em: corrigir ? new Date().toISOString() : evolucao.editado_em }
+  if (migrado) return chamar('harmonize_salvar_evolucao', { p_dados: registro })
+  if (corrigir) await atualizarCompat(evolucao.paciente_id, registro)
+  else await anexarCompat(evolucao.paciente_id, 'evolucoes_compat', registro)
 }
 export async function listarFotos(id: string) {
   const fotos = await linhas<Foto>('clinica_fotos', { por: ['paciente_id', id], ordem: 'data', desc: true })

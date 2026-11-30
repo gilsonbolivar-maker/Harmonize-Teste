@@ -28,6 +28,7 @@ export interface Evolucao {
   id: string; paciente_id: string; marcacao_id: string | null; data: string
   servicos: number[]; regiao: string; tecnica: string; anestesia: string; intercorrencias: string
   orientacoes: string; notas: string; usos: Uso[]; pontos: Ponto[]; pacote_id: string | null
+  editado_em?: string
 }
 export interface Termo { id: string; paciente_id: string; servico_id: number | null; tipo: string; texto: string; assinatura: string; criado_em: string }
 export interface Foto { id: string; paciente_id: string; caminho: string; tipo: string; angulo: string; data: string; observacao: string | null; marcacao_id: string | null; url?: string }

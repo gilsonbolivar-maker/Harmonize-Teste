@@ -122,6 +122,11 @@ th { color: #425235; font-size: .86rem; }
 .assinatura { width: 100%; background: white; border: 1px dashed #b99f85; border-radius: 8px; touch-action: none; }
 .rosto { width: 100%; max-width: 420px; background: #f8ede0; border: 1px solid #dfcdb7; border-radius: 10px; }
 .rosto[role=button] { cursor: crosshair; }
+.rosto-quadro { position: relative; width: 100%; max-width: 420px; aspect-ratio: 3/4; overflow: hidden; background: #fff; border: 1px solid #E8D8C3; border-radius: 18px; }
+.rosto-quadro img, .rosto-quadro svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.rosto-modelo, .rosto-foto { object-fit: fill; pointer-events: none; user-select: none; }
+.rosto-mapa { z-index: 1; }
+.rosto-mapa[role=button] { cursor: crosshair; }
 .comparacao { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: .55rem; }
 .comparacao img,.fotos-lista img { width: 100%; object-fit: contain; max-height: 340px; border-radius: 6px; }
 .mira { position: relative; overflow: hidden; border-radius: 10px; }

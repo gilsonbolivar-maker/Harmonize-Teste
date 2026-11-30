@@ -55,9 +55,13 @@ export default function Pacientes() {
       <Campo nome="Filtrar"><select value={filtro} onChange={e => setFiltro(e.target.value)}><option value="">Todos os pacientes</option><option value="tratamento" disabled={!online}>Em tratamento</option><option value="retorno" disabled={!online}>Com retorno pendente</option><option value="aniversario">Aniversariantes do mês</option></select></Campo>
       <Campo nome="Ordenar"><select value={ordem} onChange={e => setOrdem(e.target.value)}><option value="nome">Nome</option><option value="visita" disabled={!online}>Última visita</option></select></Campo>
     </div>
-    <div className="pilha">{lista.map(p => <button className="linha entre w-full text-left" key={p.id} onClick={() => navegar({ tela: 'Pacientes', paciente: p.id })}>
-      <span>{p.nome} {p.em_tratamento && <span className="selo confirmado">Em tratamento</span>}</span><span className="ajuda">{p.telefone || 'Sem telefone'}{online && visitas[p.id] && ' · ' + dataCurta(local(visitas[p.id]).data)}</span>
-    </button>)}{!lista.length && <Vazio>Nenhum paciente encontrado.</Vazio>}</div>
+    <div className="pilha">{lista.map(p => <div className="linha entre" key={p.id}>
+      <button className="linha entre text-left flex-1" onClick={() => navegar({ tela: 'Pacientes', paciente: p.id })}>
+        <span>{p.nome} {p.em_tratamento && <span className="selo confirmado">Em tratamento</span>}</span>
+        <span className="ajuda">{p.telefone || 'Sem telefone'}{online && visitas[p.id] && ' · ' + dataCurta(local(visitas[p.id]).data)}</span>
+      </button>
+      {online && <button type="button" onClick={() => navegar({ tela: 'Pacientes', paciente: p.id, aba: 'Mapa facial' })}>Mapa facial</button>}
+    </div>)}{!lista.length && <Vazio>Nenhum paciente encontrado.</Vazio>}</div>
     {novo && <Modal titulo="Novo paciente" fechar={() => setNovo(false)}><DadosPaciente ficha={{}} salvar={async (basico, clinico) => {
       const id = crypto.randomUUID()
       if (dados.migracao) await chamar('harmonize_salvar_paciente', { p_paciente: { id, ...basico }, p_dados: clinico, p_novo: true })
@@ -67,7 +71,7 @@ export default function Pacientes() {
   </>
 }
 
-const abas = ['Dados', 'Anamnese', 'Termos', 'Evolução', 'Fotos', 'Mapa facial']
+const abas = ['Dados', 'Mapa facial', 'Evolução', 'Anamnese', 'Termos', 'Fotos']
 function Ficha({ paciente }: { paciente: Paciente }) {
   const { destino, dados, navegar, avisar, online, atualizar } = useClinica()
   const [aba, setAba] = useState(destino.aba || 'Dados')
@@ -112,7 +116,7 @@ function Ficha({ paciente }: { paciente: Paciente }) {
   return <>
     <button className="mb-3" onClick={() => navegar({ tela: 'Pacientes' })}>Voltar aos pacientes</button>
     <Titulo titulo={paciente.nome} texto={[paciente.telefone, paciente.nascimento ? `${idade(paciente.nascimento)} anos` : ''].filter(Boolean).join(' · ')}>
-      {online && pronto && <div className="linha"><button onClick={() => setImprimir(true)}>Imprimir prontuário</button><button onClick={() => void exportar()}>Exportar dados</button></div>}
+      {online && pronto && <div className="linha"><button className={aba === 'Mapa facial' ? 'primario' : ''} onClick={() => setAba('Mapa facial')}>Mapa facial</button><button onClick={() => setImprimir(true)}>Imprimir prontuário</button><button onClick={() => void exportar()}>Exportar dados</button></div>}
     </Titulo>
     {erro && <div className="aviso linha entre">{erro}<button onClick={() => void carregar()}>Tentar novamente</button></div>}
     {!online && <p className="aviso">Conecte-se para abrir e editar o prontuário.</p>}

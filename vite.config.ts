@@ -17,7 +17,7 @@ export default defineConfig({
     registerType: 'autoUpdate',
     workbox: {
       navigateFallback: 'index.html',
-      globPatterns: ['**/*.{html,js,css,png}']
+      globPatterns: ['**/*.{html,js,css,png,jpg,jpeg}']
     },
     manifest: {
       name: 'Jimena Andrade — Harmonize', short_name: 'Harmonize', lang: 'pt-BR',

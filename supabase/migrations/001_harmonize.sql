@@ -53,8 +53,10 @@ create table if not exists public.clinica_evolucoes (
   notas text not null default '',
   usos jsonb not null default '[]' check (jsonb_typeof(usos) = 'array'),
   pontos jsonb not null default '[]' check (jsonb_typeof(pontos) = 'array'),
-  pacote_id uuid references public.clinica_pacotes(id) on delete set null
+  pacote_id uuid references public.clinica_pacotes(id) on delete set null,
+  editado_em timestamptz
 );
+alter table public.clinica_evolucoes add column if not exists editado_em timestamptz;
 create table if not exists public.clinica_retornos (
   id uuid primary key default gen_random_uuid(),
   paciente_id uuid not null references public.clinica_pacientes(id) on delete cascade,
@@ -440,13 +442,19 @@ $$;
 drop policy if exists harmonize_evolucao_rpc on public.clinica_evolucoes;
 create policy harmonize_evolucao_rpc on public.clinica_evolucoes as restrictive for insert to authenticated
   with check (false);
+drop policy if exists harmonize_evolucao_rpc_upd on public.clinica_evolucoes;
+create policy harmonize_evolucao_rpc_upd on public.clinica_evolucoes as restrictive for update to authenticated
+  using (false) with check (false);
 
 create or replace function public.harmonize_salvar_evolucao(p_dados jsonb)
 returns void language plpgsql security definer set search_path = ''
 as $$
 declare
   e public.clinica_evolucoes%rowtype := jsonb_populate_record(null::public.clinica_evolucoes,p_dados);
+  anterior public.clinica_evolucoes%rowtype;
+  existe boolean := false;
   item public.clinica_estoque%rowtype;
+  movimento public.clinica_lotes_uso%rowtype;
   insumo jsonb;
   prazo record;
   retorno_prazo record;
@@ -458,14 +466,21 @@ declare
 begin
   if public.harmonize_papel() is distinct from 'dentista' then raise insufficient_privilege; end if;
   perform pg_advisory_xact_lock(73457002);
-  if exists (select 1 from public.clinica_evolucoes where id=e.id) then return; end if;
+  select * into anterior from public.clinica_evolucoes where id=e.id;
+  existe := found;
   if e.data is null or e.data > dia then raise exception 'Data do atendimento inválida.'; end if;
   if not exists (select 1 from public.clinica_pacientes where id=e.paciente_id and nome <> 'Paciente anonimizado') then
     raise exception 'Paciente indisponível.';
   end if;
-  if e.marcacao_id is not null and exists (select 1 from public.clinica_prontuarios pr
-    where pr.paciente_id=e.paciente_id and (pr.dados::jsonb->'evolucoes_compat')
-      @> jsonb_build_array(jsonb_build_object('marcacao_id',e.marcacao_id))) then
+  if existe and anterior.paciente_id is distinct from e.paciente_id then
+    raise exception 'Não é possível transferir o atendimento para outro paciente.';
+  end if;
+  if e.marcacao_id is not null and exists (
+    select 1 from public.clinica_prontuarios pr,
+      jsonb_array_elements(coalesce(pr.dados::jsonb->'evolucoes_compat','[]'::jsonb)) legado
+    where pr.paciente_id=e.paciente_id and legado->>'marcacao_id'=e.marcacao_id::text
+      and legado->>'id' is distinct from e.id::text
+  ) then
     raise exception 'Esta marcação já tem um atendimento registrado no prontuário.';
   end if;
   if e.marcacao_id is not null and not exists (select 1 from public.clinica_marcacoes m where m.id=e.marcacao_id
@@ -475,18 +490,34 @@ begin
   if exists (select 1 from unnest(e.servicos) s(id) where not exists (select 1 from public.clinica_servicos c where c.id=s.id)) then
     raise exception 'Procedimento indisponível.';
   end if;
-  insert into public.clinica_evolucoes(id,paciente_id,marcacao_id,data,servicos,regiao,tecnica,anestesia,intercorrencias,orientacoes,notas,usos,pontos,pacote_id)
-    values(e.id,e.paciente_id,e.marcacao_id,e.data,e.servicos,e.regiao,e.tecnica,e.anestesia,e.intercorrencias,e.orientacoes,e.notas,e.usos,e.pontos,e.pacote_id);
-  if e.pacote_id is not null then
+  if existe then
+    for movimento in select * from public.clinica_lotes_uso where evolucao_id=e.id loop
+      if movimento.quantidade < 0 then
+        update public.clinica_estoque set estoque=estoque+(-movimento.quantidade) where id=movimento.estoque_id;
+      end if;
+    end loop;
+    delete from public.clinica_lotes_uso where evolucao_id=e.id;
+    if anterior.pacote_id is distinct from e.pacote_id and anterior.pacote_id is not null then
+      update public.clinica_pacotes set usadas=usadas-1 where id=anterior.pacote_id and usadas>0;
+    end if;
+    update public.clinica_evolucoes set marcacao_id=e.marcacao_id,data=e.data,servicos=e.servicos,regiao=e.regiao,
+      tecnica=e.tecnica,anestesia=e.anestesia,intercorrencias=e.intercorrencias,orientacoes=e.orientacoes,notas=e.notas,
+      usos=e.usos,pontos=e.pontos,pacote_id=e.pacote_id,editado_em=now()
+      where id=e.id;
+  else
+    insert into public.clinica_evolucoes(id,paciente_id,marcacao_id,data,servicos,regiao,tecnica,anestesia,intercorrencias,orientacoes,notas,usos,pontos,pacote_id)
+      values(e.id,e.paciente_id,e.marcacao_id,e.data,e.servicos,e.regiao,e.tecnica,e.anestesia,e.intercorrencias,e.orientacoes,e.notas,e.usos,e.pontos,e.pacote_id);
+  end if;
+  if e.pacote_id is not null and (not existe or anterior.pacote_id is distinct from e.pacote_id) then
     update public.clinica_pacotes set usadas=usadas+1 where id=e.pacote_id and paciente_id=e.paciente_id
       and servico_id=any(e.servicos) and usadas<sessoes;
     if not found then raise exception 'Pacote indisponível ou sem sessões restantes.'; end if;
   end if;
   for insumo in
     select valor from (
-      select valor from jsonb_array_elements(e.usos) u(valor)
-      union all select ponto->'uso' from jsonb_array_elements(e.pontos) p(ponto)
-    ) usos order by valor->>'estoque_id', (valor->>'quantidade')::numeric desc
+      select valor from jsonb_array_elements(coalesce(e.usos,'[]'::jsonb)) u(valor)
+      union all select ponto->'uso' from jsonb_array_elements(coalesce(e.pontos,'[]'::jsonb)) p(ponto)
+    ) usos where coalesce(valor->>'estoque_id','')<>'' order by valor->>'estoque_id', (valor->>'quantidade')::numeric desc
   loop
     select * into item from public.clinica_estoque where id=(insumo->>'estoque_id')::uuid for update;
     if not found or item.validade is null or item.validade < greatest(e.data,dia)
@@ -504,6 +535,7 @@ begin
     insert into public.clinica_lotes_uso(estoque_id,evolucao_id,quantidade,motivo,lote,validade,produto)
       values(item.id,e.id,-baixa,'Atendimento',item.lote,item.validade,item.nome);
   end loop;
+  if not existe then
   for prazo in
     select s.id,
       coalesce(c.revisao,case when s.nome ~* 'toxina|botox|fios' then 15 when s.nome ~* 'preenchimento|rinomodela' then 21
@@ -529,6 +561,7 @@ begin
       end if;
     end loop;
   end loop;
+  end if;
 end
 $$;
 
