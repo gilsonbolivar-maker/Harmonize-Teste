@@ -150,11 +150,33 @@ th { color: #425235; font-size: .86rem; }
 }
 
 .mapa-editor { align-items: start; }
-.folha-ponto-fundo { position: fixed; inset: 0; z-index: 40; background: #25191180; display: grid; align-items: end; }
-.folha-ponto { width: 100%; max-height: min(85dvh, 640px); overflow: auto; background: #fffaf3; border-radius: 18px 18px 0 0; padding: 1rem; padding-bottom: max(1rem, env(safe-area-inset-bottom)); box-shadow: 0 -8px 28px #25191124; }
+dialog.folha-ponto-dialog {
+  inset: 0; width: 100%; max-width: none; height: 100%; max-height: none;
+  margin: 0; padding: 0; border: 0; background: transparent; overflow: hidden;
+  display: grid; align-items: end; justify-items: center; color: #493329;
+}
+dialog.folha-ponto-dialog::backdrop { background: #25191180; }
+.folha-ponto {
+  width: min(100%, 560px); max-width: 100%; max-height: 85dvh;
+  box-sizing: border-box; display: flex; flex-direction: column; min-width: 0;
+  overflow: hidden; background: #fffaf3; border: 1px solid #d6bea4;
+  border-radius: 18px 18px 0 0; box-shadow: 0 -8px 28px #25191124;
+  padding: 1rem 0 0;
+  padding-left: max(1rem, env(safe-area-inset-left));
+  padding-right: max(1rem, env(safe-area-inset-right));
+}
+.folha-ponto .modal-cabecalho { flex: 0 0 auto; margin-bottom: .75rem; }
+.folha-ponto .modal-cabecalho h3 { min-width: 0; overflow-wrap: anywhere; }
+.folha-ponto-corpo { flex: 1 1 auto; min-height: 0; overflow: auto; overscroll-behavior: contain; }
+.folha-ponto-corpo input, .folha-ponto-corpo select, .folha-ponto-corpo textarea, .folha-ponto-corpo .campo { width: 100%; max-width: 100%; min-width: 0; }
+.folha-ponto-rodape {
+  flex: 0 0 auto; position: sticky; bottom: 0; z-index: 50;
+  background: #fffaf3; gap: .5rem;
+  padding: .75rem 0 max(1rem, env(safe-area-inset-bottom));
+  border-top: 1px solid #e7d8c7;
+}
 @media (min-width: 900px) {
-  .folha-ponto-fundo { place-items: end center; padding: 1rem; }
-  .folha-ponto { width: min(440px, 100%); border-radius: 18px; padding-bottom: 1rem; }
+  .folha-ponto { margin-bottom: 1.25rem; border-radius: 18px; }
 }
 .grade-calendario button { flex-direction: column; }
 .ponto-calendario { left: calc(50% - 3px); }
