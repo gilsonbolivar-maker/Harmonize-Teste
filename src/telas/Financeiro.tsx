@@ -49,9 +49,9 @@ export default function Financeiro() {
     {!online && <p className="aviso">Conecte-se para consultar e gravar lançamentos.</p>}
     {erro && <p className="aviso">{erro}</p>}
     {online && detalhes === null && <p className="ajuda mb-2">Parcelas, desconto e pacotes · {AVISO_MIGRACAO}</p>}
-    <div className="linha mb-3">
+    <div className="barra-filtro mb-3">
       <Campo nome="Mês"><input type="month" value={mes} onChange={e => { if (e.target.value) setMes(e.target.value) }}/></Campo>
-      <div className="abas self-end">{[['mes','Resumo do mês'],['pendentes','A receber'],['pacotes','Pacotes']].map(([v,n]) => <button key={v} className={aba === v ? 'ativa' : ''} onClick={() => setAba(v)}>{n}</button>)}</div>
+      <div className="abas">{[['mes','Resumo do mês'],['pendentes','A receber'],['pacotes','Pacotes']].map(([v,n]) => <button key={v} className={aba === v ? 'ativa' : ''} onClick={() => setAba(v)}>{n}</button>)}</div>
     </div>
     <div className="grade mb-3">{Object.entries({ Entradas: resumo.entradas, Saídas: resumo.saidas, Saldo: resumo.saldo, 'A receber': resumoFinanceiro(pendentes).receber }).map(([n,v]) =>
       <div className="cartao" key={n}><h3>{n}</h3><strong className="text-xl">{reais(v)}</strong></div>)}</div>

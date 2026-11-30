@@ -31,7 +31,7 @@ export default function Catalogo() {
     <Titulo titulo="Catálogo de procedimentos" texto="Duração, preço, retornos e modelos de termos."><button className="primario" disabled={!online} onClick={() => setEditor({})}><Plus size={18}/> Novo procedimento</button></Titulo>
     {erro && <p className="aviso">{erro}</p>}
     {extras === null && online && <p className="ajuda mb-2">Preço, retornos e modelos · {AVISO_MIGRACAO}</p>}
-    <div className="linha mb-3"><div className="abas">{(['Estética','Odontologia'] as const).map(a => <button key={a} className={area === a ? 'ativa' : ''} onClick={() => setArea(a)}>{a}</button>)}</div>
+    <div className="barra-filtro mb-3"><div className="abas">{(['Estética','Odontologia'] as const).map(a => <button key={a} className={area === a ? 'ativa' : ''} onClick={() => setArea(a)}>{a}</button>)}</div>
       <input className="filtro" type="search" aria-label="Buscar procedimento" placeholder="Buscar procedimento" value={texto} onChange={e => setTexto(e.target.value)}/></div>
     <div className="pilha">{lista.map(i => {
       const c = complemento(i, extras || [])!

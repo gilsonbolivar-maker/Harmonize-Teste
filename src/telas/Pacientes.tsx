@@ -56,7 +56,7 @@ export default function Pacientes() {
       <Campo nome="Ordenar"><select value={ordem} onChange={e => setOrdem(e.target.value)}><option value="nome">Nome</option><option value="visita" disabled={!online}>Última visita</option></select></Campo>
     </div>
     <div className="pilha">{lista.map(p => <div className="linha entre" key={p.id}>
-      <button className="linha entre text-left flex-1" onClick={() => navegar({ tela: 'Pacientes', paciente: p.id })}>
+      <button className="pilha text-left flex-1 min-w-0" onClick={() => navegar({ tela: 'Pacientes', paciente: p.id })}>
         <span>{p.nome} {p.em_tratamento && <span className="selo confirmado">Em tratamento</span>}</span>
         <span className="ajuda">{p.telefone || 'Sem telefone'}{online && visitas[p.id] && ' · ' + dataCurta(local(visitas[p.id]).data)}</span>
       </button>
