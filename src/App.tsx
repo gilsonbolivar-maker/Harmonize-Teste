@@ -70,7 +70,7 @@ export default function App() {
         <p className="ajuda">{erro ? 'Validação da sessão pendente.' : 'Verificando sessão…'}</p>
         {erro && <><button onClick={() => tentar(t => t + 1)}>Tentar novamente</button><button onClick={() => void sair().then(limparCache).catch(e => setErro(erroTexto(e)))}>Sair</button></>}
       </div> : <Formulario rotulo="Entrar" salvar={async f => { setErro(''); await entrar(valor(f,'email'), String(f.get('senha') || '')) }}>
-        <Campo nome="E-mail"><input type="email" name="email" autoComplete="username" required/></Campo>
+        <Campo nome="E-mail ou usuário"><input type="text" name="email" autoComplete="username" autoCapitalize="none" autoCorrect="off" spellCheck={false} required/></Campo>
         <Campo nome="Senha"><input type="password" name="senha" autoComplete="current-password" required/></Campo>
       </Formulario>}
     </div>

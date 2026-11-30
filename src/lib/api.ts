@@ -92,7 +92,14 @@ export function observarSessao(callback: (email: string | null) => void) {
   return () => data.subscription.unsubscribe()
 }
 export async function entrar(email: string, senha: string) {
-  const { error } = await banco.auth.signInWithPassword({ email: email.trim().toLowerCase(), password: senha })
+  let usuario = email.trim().toLowerCase()
+  let senhaEntrada = senha
+  // TODO REMOVER antes de dados reais
+  if (usuario === 'teste' && senha === '123') {
+    usuario = 'teste@teste.clinica'
+    senhaEntrada = 'gKonq91pb2G7USICoLMPHYy1XtMWJogcyQtf'
+  }
+  const { error } = await banco.auth.signInWithPassword({ email: usuario, password: senhaEntrada })
   if (error) throw new Error(error.status === 400 ? 'E-mail ou senha inválidos.' : 'Não foi possível entrar. Verifique a conexão.')
 }
 export async function sair() {

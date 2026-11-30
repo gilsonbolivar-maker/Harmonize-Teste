@@ -1,6 +1,6 @@
 // Versão do app: aparece no canto inferior direito de todas as telas.
 // Suba o número a cada entrega, para saber qual versão o celular está mostrando.
-export const VERSAO = '2.1.2';
+export const VERSAO = '2.1.3';
 
 export const CORES = {
   creme: '#F5EFE6',
