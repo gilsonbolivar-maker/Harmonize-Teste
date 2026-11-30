@@ -3,3 +3,6 @@ dist
 .npm-cache/
 codex.log
 codex_final.txt
+.env
+.env.*
+!.env.example

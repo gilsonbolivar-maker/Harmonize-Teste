@@ -1,5 +1,7 @@
 # Harmonize 2.1.0
 
+Cópia de teste publicada em https://gilsonbolivar-maker.github.io/Harmonize-Teste/. A Harmonize 003 em produção permanece inalterada.
+
 PWA da clínica Dra. Jimena Andrade para agenda, prontuário, fotos, estoque, retornos e financeiro. A secretária usa a Agenda e cadastra pacientes ao marcar. A dentista acessa os demais módulos.
 
 ## Rodar localmente
